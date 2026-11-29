@@ -1,0 +1,135 @@
+<section class="au-wrap" aria-labelledby="au-titulo">
+  <header class="au-cab">
+    <div>
+      <h2 id="au-titulo" class="au-titulo">Mis ausencias</h2>
+      <p class="au-sub">Solicita vacaciones o permisos y registra tus licencias médicas. Nada se borra: puedes retirar o anular.</p>
+    </div>
+  </header>
+
+  <p class="au-aviso" *ngIf="avisoRegimen" role="note">{{ avisoRegimen }}</p>
+  <p class="au-error" *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>
+
+  <!-- ═══ Formulario ═══ -->
+  <form class="au-caja" (ngSubmit)="enviar()" #formulario="ngForm" aria-labelledby="au-nueva">
+    <h3 id="au-nueva" class="au-h3">Nueva solicitud</h3>
+
+    <div class="au-grid">
+      <label class="au-campo au-ancho">
+        <span>Tipo de ausencia</span>
+        <select name="tipo" [(ngModel)]="form.tipo" (ngModelChange)="alCambiarTipo()" [disabled]="cargando || !tipos.length">
+          <option value="">Elige un tipo…</option>
+          <option *ngFor="let t of tipos" [value]="t.tipo">{{ t.nombre }}</option>
+        </select>
+        <small class="au-ayuda" *ngIf="tipoElegido?.base_legal">{{ tipoElegido?.base_legal }}</small>
+        <small class="au-ayuda" *ngIf="tipoElegido?.requiere_respaldo && !esLicencia">Corresponde acreditar el hecho con el certificado respectivo.</small>
+      </label>
+
+      <label class="au-campo">
+        <span>Desde</span>
+        <input type="date" name="desde" [(ngModel)]="form.desde" (ngModelChange)="alCambiarDesde()" />
+      </label>
+      <label class="au-campo">
+        <span>Hasta</span>
+        <input type="date" name="hasta" [(ngModel)]="form.hasta" [min]="form.desde" [disabled]="form.medio_dia" />
+      </label>
+
+      <label class="au-campo au-check" *ngIf="permiteMedioDia">
+        <input type="checkbox" name="medio_dia" [(ngModel)]="form.medio_dia" (ngModelChange)="alCambiarMedioDia()" />
+        <span>Solo medio día</span>
+      </label>
+
+      <label class="au-campo" *ngIf="pideFechaDelHecho">
+        <span>Fecha del hecho</span>
+        <input type="date" name="fecha_del_hecho" [(ngModel)]="form.fecha_del_hecho" />
+      </label>
+
+      <label class="au-campo" *ngIf="esLicencia">
+        <span>Folio de la licencia</span>
+        <input type="text" name="folio" maxlength="40" autocomplete="off" [(ngModel)]="form.folio_licencia" />
+      </label>
+
+      <label class="au-campo au-ancho" *ngIf="form.tipo && !esLicencia">
+        <span>Comentario (opcional)</span>
+        <textarea name="motivo" rows="2" maxlength="500" [(ngModel)]="form.motivo"></textarea>
+      </label>
+    </div>
+
+    <p class="au-nota" *ngIf="esLicencia" role="note">
+      La licencia la autoriza tu sistema de salud: aquí solo se registra su recepción (folio y fechas).
+      <strong>No escribas diagnóstico ni motivo.</strong> Rige de inmediato y bloquea tu agenda.
+    </p>
+
+    <p class="au-problema" *ngIf="problemaFormulario && form.tipo">{{ problemaFormulario }}</p>
+    <p class="au-error" *ngIf="errorEnvio" role="alert">{{ errorEnvio }}</p>
+    <ul class="au-lista-errores" *ngIf="erroresReglas.length" role="alert">
+      <li *ngFor="let e of erroresReglas">{{ e }}</li>
+    </ul>
+
+    <div class="au-acciones">
+      <button type="submit" class="au-btn au-btn-prim" [disabled]="!puedeEnviar">
+        {{ enviando ? 'Enviando…' : (esLicencia ? 'Registrar licencia' : 'Enviar solicitud') }}
+      </button>
+    </div>
+  </form>
+
+  <div class="au-exito" *ngIf="exito" role="status" aria-live="polite">
+    <strong>{{ exito }}</strong>
+    <ul *ngIf="avisosExito.length"><li *ngFor="let a of avisosExito">{{ a }}</li></ul>
+  </div>
+
+  <!-- ═══ Confirmación de retirar / anular ═══ -->
+  <div class="au-confirma" *ngIf="accion" role="alertdialog" aria-labelledby="au-conf-t" aria-describedby="au-conf-d">
+    <h3 id="au-conf-t" class="au-h3">
+      {{ accion.tipo === 'retirar' ? 'Retirar solicitud' : 'Anular ausencia' }}
+    </h3>
+    <p id="au-conf-d" class="au-texto" *ngIf="accion.tipo === 'retirar'">
+      Vas a retirar tu solicitud de <strong>{{ accion.ausencia.tipo_nombre }}</strong> ({{ rango(accion.ausencia) }}).
+      Quedará registrada como «Retirada».
+    </p>
+    <p id="au-conf-d" class="au-texto" *ngIf="accion.tipo === 'anular'">
+      Vas a anular tu <strong>{{ accion.ausencia.tipo_nombre }}</strong> ({{ rango(accion.ausencia) }}).
+      Tu agenda se reabrirá desde esa fecha. La resolución y su folio quedan registrados como «Anulada»;
+      <strong>esta acción no se puede deshacer.</strong>
+    </p>
+    <label class="au-campo au-ancho" *ngIf="accion.tipo === 'anular'">
+      <span>Motivo (mínimo {{ minMotivo }} caracteres)</span>
+      <textarea rows="2" maxlength="500" name="motivoAnulacion" [(ngModel)]="motivoAnulacion" [ngModelOptions]="{ standalone: true }"></textarea>
+    </label>
+    <p class="au-error" *ngIf="errorAccion" role="alert">{{ errorAccion }}</p>
+    <div class="au-acciones">
+      <button type="button" class="au-btn" (click)="cancelarAccion()" [disabled]="procesandoAccion">Volver</button>
+      <button type="button" class="au-btn au-btn-peligro" (click)="confirmarAccion()" [disabled]="!puedeConfirmarAccion">
+        {{ procesandoAccion ? 'Procesando…' : (accion.tipo === 'retirar' ? 'Sí, retirar' : 'Sí, anular') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ Historial ═══ -->
+  <h3 class="au-h3 au-h3-lista">Historial</h3>
+  <p class="au-vacio" *ngIf="!cargando && !ausencias.length">Aún no tienes ausencias registradas.</p>
+
+  <ul class="au-historial" *ngIf="ausencias.length">
+    <li class="au-item" *ngFor="let a of ausencias; trackBy: trackPorId" [class.au-item-inactivo]="a.estado === 'retirada' || a.estado === 'anulada' || a.estado === 'rechazada'">
+      <div class="au-item-cab">
+        <strong>{{ a.tipo_nombre }}</strong>
+        <span class="au-badge" [ngClass]="'au-estado-' + a.estado">{{ etiquetaEstado[a.estado] }}</span>
+        <span class="au-badge au-fase" *ngIf="fase(a) as f">{{ etiquetaFase[f] }}</span>
+      </div>
+      <p class="au-item-fechas">
+        {{ rango(a) }} · {{ a.dias }} {{ a.dias === 1 ? 'día' : 'días' }}<span *ngIf="a.medio_dia"> (medio día)</span>
+        <span *ngIf="a.folio_licencia"> · Folio {{ a.folio_licencia }}</span>
+      </p>
+      <p class="au-item-extra" *ngIf="a.estado === 'rechazada' && a.motivo_resolucion">Motivo del rechazo: {{ a.motivo_resolucion }}</p>
+      <p class="au-item-extra" *ngIf="a.estado === 'anulada' && a.motivo_anulacion">Motivo de la anulación: {{ a.motivo_anulacion }}</p>
+      <p class="au-item-extra" *ngIf="a.tipo === 'licencia_medica' && a.estado === 'aprobada'">{{ a.confirmada ? 'Confirmada por la administración.' : 'Pendiente de confirmación por la administración.' }}</p>
+
+      <div class="au-acciones" *ngIf="puedeRetirar(a) || puedeAnular(a)">
+        <button type="button" class="au-btn" *ngIf="puedeRetirar(a)" (click)="pedirConfirmacion(a, 'retirar')">Retirar solicitud</button>
+        <button type="button" class="au-btn" *ngIf="puedeAnular(a)" (click)="pedirConfirmacion(a, 'anular')">Anular</button>
+      </div>
+      <p class="au-ayuda" *ngIf="soloAdministradorAnula(a)">
+        Esta ausencia ya comenzó: para anularla o adelantar tu reintegro, contacta a quien administra el centro.
+      </p>
+    </li>
+  </ul>
+</section>

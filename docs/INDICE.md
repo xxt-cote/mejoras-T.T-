@@ -23,6 +23,7 @@ Está escrita para quien recibe el proyecto sin conocer las conversaciones de de
 | Contribuir al repositorio                                               | [CONTRIBUTING](../CONTRIBUTING.md)                        |
 | Comunicar una vulnerabilidad                                            | [SECURITY](../SECURITY.md)                                |
 | Ver cambios funcionales de la versión                                   | [CHANGELOG](../CHANGELOG.md)                              |
+| Conocer el diseño de vacaciones, permisos y cargos del personal         | [Ausencias del personal](AUSENCIAS_DISENO.md)             |
 | Consultar decisiones e historial del equipo                             | [Plan de mejoras](../PLAN_DE_MEJORAS.md)                  |
 | Consultar estado de licencia                                            | [LICENSE](../LICENSE)                                     |
 

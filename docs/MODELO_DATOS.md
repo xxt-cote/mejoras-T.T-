@@ -436,6 +436,29 @@ Restricciones adicionales:
 
 - uq_especialidad_capability_regla: especialidad_normalizada, capability.
 
+### Ausencias del personal (revisión b4c6d8e0f123)
+
+| Tabla | Para qué sirve | Columnas principales |
+| ----- | -------------- | -------------------- |
+| ficha_laboral | Régimen laboral de cada persona (NULL = sin definir) | usuario_id (única), regimen, fecha_ingreso, anios_previos, jornada_con_sabado |
+| feriado_nacional | Calendario de feriados administrable | fecha (única), nombre |
+| solicitud_ausencia | Vacaciones, permisos, licencias médicas y faltas; nunca se borran | usuario_id, tipo, desde, hasta, dias, estado, folio_licencia, resuelto_por_id, anulado_por_id, motivo_anulacion |
+
+Restricciones: `estado` solo admite pendiente, aprobada, rechazada, retirada o anulada; `hasta >= desde`.
+El constraint de `acceso_admin_permiso` admite además `ausencias.resolver`.
+
+### cierre_centro (revisión c5d7e9f1a234)
+
+| Columna | Detalle |
+| ------- | ------- |
+| desde, hasta | Rango cerrado (`hasta >= desde`) |
+| tipo | feriado, receso o mantencion |
+| motivo_publico / motivo_interno | El público viaja en avisos; el interno nunca |
+| estado | vigente o reabierto |
+| creado_por_id, reabierto_por_id | Autores |
+
+`dia_cerrado.cierre_id` (nullable) enlaza cada día con el cierre que lo originó.
+
 ### firma_profesional
 
 | Columna        | Tipo SQLAlchemy | Clave                      | Nullable | Default    |

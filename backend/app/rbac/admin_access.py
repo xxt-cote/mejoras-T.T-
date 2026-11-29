@@ -194,6 +194,7 @@ PERMISOS_ADMIN_OPERATIVOS = frozenset(
         # asignación explícita.
         Permission.AGENDA_SOBRECUPO,
         Permission.REPORTES_VER,
+        Permission.AUSENCIAS_RESOLVER,
     }
 )
 
@@ -214,6 +215,7 @@ PERMISOS_NO_ADMINISTRATIVOS = frozenset(
         Permission.FICHA_EDITAR_ASIGNADA,
         Permission.AGENDA_VER_PROFESIONAL,
         Permission.AGENDA_GESTIONAR_PROPIA,
+        Permission.AUSENCIAS_SOLICITAR_PROPIAS,
         Permission.CITAS_GESTIONAR_PROPIAS,
         Permission.PERFIL_VER_PROPIO,
         Permission.DOCUMENTOS_VER_PROPIOS,
@@ -237,6 +239,7 @@ PERFIL_PERMISOS_PERMITIDOS = {
             Permission.AGENDA_GESTIONAR,
             Permission.AGENDA_SOBRECUPO,
             Permission.REPORTES_VER,
+            Permission.AUSENCIAS_RESOLVER,
         }
     ),
     PerfilAccesoAdmin.ADMINISTRADOR_ESPECIALIDAD: frozenset(
@@ -249,6 +252,7 @@ PERFIL_PERMISOS_PERMITIDOS = {
             Permission.AGENDA_GESTIONAR,
             Permission.AGENDA_SOBRECUPO,
             Permission.REPORTES_VER,
+            Permission.AUSENCIAS_RESOLVER,
         }
     ),
     PerfilAccesoAdmin.SECRETARIA_GENERAL: frozenset(

@@ -1596,12 +1596,12 @@ toggleSidebarMovil(): void {
       motivos.every(m => m !== null && permitidos.includes(m));
 
     if (todos('dia_cerrado', 'fin_de_semana')) return 'cerrado';
-    if (todos('profesional_inactivo')) return 'bloqueado';
+    if (todos('profesional_inactivo', 'profesional_ausente')) return 'bloqueado';
     if (todos('fecha_pasada', 'hora_pasada')) return 'pasado';
     // Un motivo desconocido o ausente no permite afirmar nada sobre el día.
     if (!todos(
       'dia_cerrado', 'fin_de_semana', 'en_colacion', 'fuera_de_jornada', 'slot_ocupado',
-      'profesional_inactivo', 'fecha_pasada', 'hora_pasada', 'hora_fuera_de_grilla'
+      'profesional_inactivo', 'profesional_ausente', 'fecha_pasada', 'hora_pasada', 'hora_fuera_de_grilla'
     )) return 'sin-datos';
     return 'sin-cupos';
   }
@@ -1723,6 +1723,7 @@ toggleSidebarMovil(): void {
       case 'slot_ocupado':
         return 'ocupado';
       case 'profesional_inactivo':
+      case 'profesional_ausente':
       case 'fecha_pasada':
       case 'hora_pasada':
       case 'hora_fuera_de_grilla':
@@ -2666,7 +2667,14 @@ toggleSidebarMovil(): void {
     this.estadisticasEstudiante = null; this.cargarHistorial();
   }
 
-  descargarPdf(citaId: number): void { window.open(`${API}/citas/${citaId}/pdf`, '_blank'); }
+  // Con HttpClient (el interceptor adjunta el Bearer) y guardado desde un Blob: window.open() no
+  // puede enviar Authorization y el backend respondía 401.
+  descargarPdf(citaId: number): void {
+    this.http.get(`${API}/citas/${citaId}/pdf`, { responseType: 'blob' }).subscribe({
+      next: blob => guardarBlob(blob, `atencion_${citaId}.pdf`),
+      error: (err: HttpErrorResponse) => this.manejarErrorDescargaCgr(err)
+    });
+  }
   exportarHistorialPdf(): void { alert('Exportar PDF: pendiente.'); }
 
   // Exporta EXACTAMENTE lo que muestra Historial tras "Aplicar filtros"

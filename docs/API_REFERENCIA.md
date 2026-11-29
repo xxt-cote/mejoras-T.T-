@@ -9,8 +9,8 @@ No todos los endpoints son públicos: esta tabla no concede acceso.
 
 | Método | Ruta      | Referencia de implementación                                                                              |
 | ------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| GET    | `/`       | [home](../backend/app/main.py#L103)                                                                       |
-| GET    | `/health` | [Chequeo de vida para el monitoreo (Render / UptimeRobot). No toca la base.](../backend/app/main.py#L108) |
+| GET    | `/`       | [home](../backend/app/main.py#L107)                                                                       |
+| GET    | `/health` | [Chequeo de vida para el monitoreo (Render / UptimeRobot). No toca la base.](../backend/app/main.py#L112) |
 
 ## admin
 
@@ -223,3 +223,33 @@ No todos los endpoints son públicos: esta tabla no concede acceso.
 | POST   | `/usuarios/administradores`                                    | [Crea una cuenta ADMIN o SUPERADMIN nueva.](../backend/app/routers/usuarios.py#L692)                       |
 | PATCH  | `/usuarios/administradores/{usuario_id}/estado`                | [Activa/desactiva una cuenta ADMIN/SUPERADMIN.](../backend/app/routers/usuarios.py#L791)                   |
 | PATCH  | `/usuarios/administradores/{usuario_id}/rol`                   | [Cambia el rol de una cuenta administrativa entre "admin" y](../backend/app/routers/usuarios.py#L858)      |
+
+## ausencias
+
+| Método | Ruta | Referencia de implementación |
+| ------ | ---- | ---------------------------- |
+| GET | `/ausencias/tipos` | [tipos disponibles](../backend/app/routers/ausencias.py#L173) |
+| POST | `/ausencias` | [solicitar](../backend/app/routers/ausencias.py#L192) |
+| GET | `/ausencias/mias` | [mis ausencias](../backend/app/routers/ausencias.py#L236) |
+| POST | `/ausencias/{solicitud_id}/retirar` | [retirar](../backend/app/routers/ausencias.py#L246) |
+| POST | `/ausencias/{solicitud_id}/anular` | [anular](../backend/app/routers/ausencias.py#L263) |
+| GET | `/ausencias/gestion` | [listar para resolver](../backend/app/routers/ausencias.py#L296) |
+| POST | `/ausencias/{solicitud_id}/aprobar` | [aprobar](../backend/app/routers/ausencias.py#L317) |
+| GET | `/ausencias/{solicitud_id}/citas-afectadas` | [ver citas afectadas](../backend/app/routers/ausencias.py#L353) |
+| POST | `/ausencias/{solicitud_id}/cancelar-citas` | [cancelar citas](../backend/app/routers/ausencias.py#L364) |
+| POST | `/ausencias/{solicitud_id}/rechazar` | [rechazar](../backend/app/routers/ausencias.py#L385) |
+| POST | `/ausencias/{solicitud_id}/confirmar` | [confirmar licencia](../backend/app/routers/ausencias.py#L405) |
+| POST | `/ausencias/faltas` | [registrar falta](../backend/app/routers/ausencias.py#L424) |
+| GET | `/ausencias/ficha/{usuario_id}` | [ver ficha](../backend/app/routers/ausencias.py#L468) |
+| PUT | `/ausencias/ficha/{usuario_id}` | [guardar ficha](../backend/app/routers/ausencias.py#L479) |
+| GET | `/ausencias/feriados` | [listar feriados](../backend/app/routers/ausencias.py#L509) |
+| POST | `/ausencias/feriados` | [agregar feriado](../backend/app/routers/ausencias.py#L521) |
+| DELETE | `/ausencias/feriados/{feriado_id}` | [quitar feriado](../backend/app/routers/ausencias.py#L538) |
+
+## cierres_centro
+
+| Método | Ruta | Referencia de implementación |
+| ------ | ---- | ---------------------------- |
+| POST | `/admin/cierres-centro` | [crear](../backend/app/routers/cierres_centro.py#L58) |
+| GET | `/admin/cierres-centro` | [listar](../backend/app/routers/cierres_centro.py#L84) |
+| POST | `/admin/cierres-centro/{cierre_id}/reabrir` | [reabrir](../backend/app/routers/cierres_centro.py#L92) |

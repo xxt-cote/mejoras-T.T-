@@ -195,7 +195,7 @@ def _dependencia_de(endpoint):
 
 def test_no_se_agrega_permiso_nuevo_al_catalogo():
     # El Inicio se apoya solo en permisos ya existentes.
-    assert len(list(Permission)) == 21
+    assert len(list(Permission)) == 23
     for permiso in PERMISOS_RESUMEN + PERMISOS_GESTION:
         assert isinstance(permiso, Permission)
 

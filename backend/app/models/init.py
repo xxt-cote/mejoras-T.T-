@@ -1,8 +1,10 @@
 """Registro de todos los modelos persistidos; metadatos compartidos con Alembic."""
 import app.models.acceso_administrativo  # noqa: F401
 import app.models.auditoria  # noqa: F401
+import app.models.ausencia  # noqa: F401
 import app.models.bloque_horario_semanal  # noqa: F401
 import app.models.cita  # noqa: F401
+import app.models.cierre_centro  # noqa: F401
 import app.models.cita_sobrecupo  # noqa: F401
 import app.models.configuracion  # noqa: F401
 import app.models.configuracion_centro  # noqa: F401

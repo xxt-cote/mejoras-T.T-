@@ -37,6 +37,10 @@
         Solicitudes
         <span class="nav-badge" *ngIf="(citasPendientes.length + solicitudesHorario.length) > 0">{{ citasPendientes.length + solicitudesHorario.length }}</span>
       </button>
+      <button class="nav-item" [class.active]="seccionActiva==='ausencias'" [attr.aria-current]="(seccionActiva==='ausencias') ? 'page' : null" (click)="navegarA('ausencias')">
+        <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+        Mis ausencias
+      </button>
     </nav>
 
     <div class="menu-label-prof">Sistema</div>
@@ -1018,6 +1022,10 @@
       </div>
 
       <!-- ══ PERFIL ══ -->
+      <div *ngIf="seccionActiva==='ausencias'">
+        <app-profesional-ausencias></app-profesional-ausencias>
+      </div>
+
       <div *ngIf="seccionActiva==='perfil'">
         <div class="perfil-layout">
 
