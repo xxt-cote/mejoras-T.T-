@@ -22,7 +22,8 @@
 import type { Role } from './role.model';
 
 /**
- * Única fuente de verdad de los 20 permission strings (Fase 3.3).
+ * Única fuente de verdad de los permission strings del frontend (espejo del catálogo del backend;
+ * la paridad la vigila backend/tests/test_contrato_permisos_frontend.py).
  * `Permission` se deriva de este array para no mantener dos listas
  * manuales separadas, y `isPermission` permite validar en runtime un
  * valor arbitrario (ej. route.data.permission) contra este catálogo.
@@ -51,6 +52,10 @@ export const PERMISSION_VALUES = [
   'reportes.cgr.exportar',
   'auditoria.ver',
   'roles.gestionar',
+  // Ausencias del personal (backend: rbac/permissions.py). Resolver es capacidad explícita de un ADMIN
+  // (o del SUPERADMIN); solicitar_propias la reciben los profesionales. Si falta aquí, el contexto
+  // administrativo completo se rechaza (mismo incidente que FE-A1).
+  'ausencias.resolver',
   // Clínico / Profesional
   'atenciones.ver_asignadas',
   'atenciones.registrar',
@@ -58,6 +63,7 @@ export const PERMISSION_VALUES = [
   'ficha.editar_asignada',
   'agenda.ver_profesional',
   'agenda.gestionar_propia',
+  'ausencias.solicitar_propias',
   // Estudiante / Autoservicio
   'citas.gestionar_propias',
   'perfil.ver_propio',
@@ -96,6 +102,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Readonly<Record<Role, readonly Permission
     'ficha.editar_asignada',
     'agenda.ver_profesional',
     'agenda.gestionar_propia',
+    'ausencias.solicitar_propias',
   ],
   estudiante: ['citas.gestionar_propias', 'perfil.ver_propio', 'documentos.ver_propios'],
 };

@@ -461,6 +461,7 @@ from sqlalchemy.orm import Session
 from app import reglas_horario
 from app.models.cita import Cita
 from app.models.dia_cerrado import DiaCerrado
+from app.models.ausencia import SolicitudAusencia
 from app.models.bloque_horario_semanal import BloqueHorarioSemanal
 from app.models.profesional import Profesional
 
@@ -541,6 +542,39 @@ class ParametrosRangoInvalidosError(ValueError):
         self.motivo = motivo
         self.mensaje = mensaje
         super().__init__(mensaje)
+
+
+MOTIVO_PROFESIONAL_AUSENTE = "profesional_ausente"
+MENSAJE_PROFESIONAL_AUSENTE = "El profesional se encuentra ausente en esa fecha."
+
+
+def fechas_con_ausencia_aprobada(
+    db: Session, profesional: Profesional, fecha_inicio: date, fecha_fin: date,
+) -> set[str]:
+    """
+    Fechas ISO del rango [fecha_inicio, fecha_fin] en que la persona del
+    profesional tiene una ausencia APROBADA (vacaciones, permiso, licencia
+    médica o falta). Una solicitud pendiente, rechazada, retirada o anulada
+    NO bloquea la agenda: solo la aprobada.
+
+    Bloqueo duro, igual que profesional_inactivo: no se puede forzar con
+    sobrecupo (la persona no está en el centro).
+    """
+    if not getattr(profesional, "usuario_id", None) or fecha_fin < fecha_inicio:
+        return set()
+    filas = db.query(SolicitudAusencia.desde, SolicitudAusencia.hasta).filter(
+        SolicitudAusencia.usuario_id == profesional.usuario_id,
+        SolicitudAusencia.estado == "aprobada",
+        SolicitudAusencia.desde <= fecha_fin,
+        SolicitudAusencia.hasta >= fecha_inicio,
+    ).all()
+    fechas: set[str] = set()
+    for desde, hasta in filas:
+        dia = max(desde, fecha_inicio)
+        while dia <= min(hasta, fecha_fin):
+            fechas.add(dia.isoformat())
+            dia += timedelta(days=1)
+    return fechas
 
 
 class ProfesionalNoEncontradoError(LookupError):
@@ -1986,6 +2020,15 @@ def evaluar_disponibilidad_slot(
             profesional=profesional,
         )
 
+    if fechas_con_ausencia_aprobada(db, profesional, fecha_obj, fecha_obj):
+        return ResultadoDisponibilidad(
+            disponible=False,
+            motivo=MOTIVO_PROFESIONAL_AUSENTE,
+            mensaje=MENSAJE_PROFESIONAL_AUSENTE,
+            overridable_con_sobrecupo=False,
+            profesional=profesional,
+        )
+
     hora_obj = _parsear_hora_flexible(hora)
     if hora_obj is None:
         return ResultadoDisponibilidad(
@@ -2176,6 +2219,9 @@ def listar_horas_disponibles(
     if profesional.estado and profesional.estado != "activo":
         return [], "Sin horas disponibles por esta semana"
 
+    if fechas_con_ausencia_aprobada(db, profesional, fecha_obj, fecha_obj):
+        return [], "El profesional no atiende en esta fecha."
+
     if exigir_bloques_aprobados and not tiene_dia_aprobado(db, profesional_id, fecha_obj):
         return [], "El profesional no tiene bloques aprobados para este día."
 
@@ -2326,6 +2372,9 @@ def listar_disponibilidad_rango(
     # lexicográficamente y dejar fuera (o de más) fechas del rango.
     fecha_inicio_canon = fecha_inicio_obj.isoformat()
     fecha_fin_canon = fecha_fin_obj.isoformat()
+    fechas_ausente = fechas_con_ausencia_aprobada(
+        db, profesional, fecha_inicio_obj, fecha_fin_obj,
+    )
 
     # Un solo query para todos los días cerrados del rango, indexado
     # por fecha para lookup O(1) dentro del loop de días.
@@ -2402,6 +2451,10 @@ def listar_disponibilidad_rango(
                     "profesional_inactivo",
                     "El profesional no está disponible (licencia, inasistencia u otro bloqueo).",
                     False,
+                )
+            elif fecha_str in fechas_ausente:
+                disponible, motivo, mensaje, overridable = (
+                    False, MOTIVO_PROFESIONAL_AUSENTE, MENSAJE_PROFESIONAL_AUSENTE, False,
                 )
             else:
                 (

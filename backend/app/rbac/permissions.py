@@ -1,7 +1,7 @@
 """
 SESAES — RBAC: catálogo de permisos y resolución (Fase 3.1)
 
-Catálogo de 20 permisos agrupados por dominio real del sistema
+Catálogo de 23 permisos agrupados por dominio real del sistema
 (administración, clínico/profesional, estudiante/autoservicio), y la
 tabla ROLE_DEFAULT_PERMISSIONS que define, para cada Role, el conjunto
 de permisos que tiene por defecto.
@@ -43,7 +43,7 @@ from app.rbac.roles import Role, normalizar_rol
 
 
 class Permission(str, enum.Enum):
-    """Catálogo de permisos de SESAES (20 permisos)."""
+    """Catálogo de permisos de SESAES (23 permisos)."""
 
     # ── Administración ──────────────────────────────────────────
     USUARIOS_VER = "usuarios.ver"
@@ -62,6 +62,10 @@ class Permission(str, enum.Enum):
     REPORTES_CGR_EXPORTAR = "reportes.cgr.exportar"
     AUDITORIA_VER = "auditoria.ver"
     ROLES_GESTIONAR = "roles.gestionar"
+    # Ausencias del personal (vacaciones, permisos, licencias, faltas). Capacidad
+    # DISTINTA de las de agenda: resolver una solicitud de otra persona exige
+    # asignación explícita a un ADMIN (techo: perfiles administrador_*).
+    AUSENCIAS_RESOLVER = "ausencias.resolver"
 
     # ── Clínico / Profesional ───────────────────────────────────
     ATENCIONES_VER_ASIGNADAS = "atenciones.ver_asignadas"
@@ -70,6 +74,7 @@ class Permission(str, enum.Enum):
     FICHA_EDITAR_ASIGNADA = "ficha.editar_asignada"
     AGENDA_VER_PROFESIONAL = "agenda.ver_profesional"
     AGENDA_GESTIONAR_PROPIA = "agenda.gestionar_propia"
+    AUSENCIAS_SOLICITAR_PROPIAS = "ausencias.solicitar_propias"
 
     # ── Estudiante / Autoservicio ────────────────────────────────
     CITAS_GESTIONAR_PROPIAS = "citas.gestionar_propias"
@@ -104,6 +109,7 @@ ROLE_DEFAULT_PERMISSIONS: Dict[Role, FrozenSet[Permission]] = {
             Permission.REPORTES_CGR_EXPORTAR,
             Permission.AUDITORIA_VER,
             Permission.ROLES_GESTIONAR,
+            Permission.AUSENCIAS_RESOLVER,
             # SA-5: AUDITORIA_GESTIONAR fue retirado del catálogo. La
             # auditoría es append-only a nivel de aplicación — no existe
             # ningún permiso de "gestión"/borrado de auditoría, ni para
@@ -121,6 +127,7 @@ ROLE_DEFAULT_PERMISSIONS: Dict[Role, FrozenSet[Permission]] = {
             Permission.FICHA_EDITAR_ASIGNADA,
             Permission.AGENDA_VER_PROFESIONAL,
             Permission.AGENDA_GESTIONAR_PROPIA,
+            Permission.AUSENCIAS_SOLICITAR_PROPIAS,
         }
     ),
     Role.ESTUDIANTE: frozenset(

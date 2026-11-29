@@ -2142,6 +2142,12 @@ def crear_dia_cerrado(body: dict, db: Session = Depends(get_db), current_user: d
     motivo = body.get("motivo") or "El centro permanecerá cerrado este día."
     if not fecha:
         raise HTTPException(status_code=400, detail="Debes indicar la fecha a cerrar.")
+    # Misma forma canónica que usa la agenda: "2026-12-1" y "2026-12-01" son el mismo día. Antes se
+    # guardaba el texto crudo y el cierre quedaba registrado sin cancelar ninguna cita.
+    try:
+        fecha = canonicalizar_fecha_valida(fecha)
+    except SlotInvalidoError:
+        raise HTTPException(status_code=400, detail="La fecha indicada no es válida.")
 
     ya_existe = db.query(DiaCerrado).filter(DiaCerrado.fecha == fecha).first()
     if ya_existe:

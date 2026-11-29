@@ -4,6 +4,28 @@ Este archivo resume cambios relevantes para quienes usan o mantienen SESAES.
 El detalle de decisiones y verificaciones permanece en PLAN_DE_MEJORAS.md.
 No se asigna una versión de release que todavía no ha sido publicada.
 
+## Sin publicar — ausencias del personal, 27-11-2026
+
+### Corregido
+
+- La descarga del PDF de una cita desde el panel de administración respondía 401 (usaba `window.open`, que no envía el token): ahora usa el mismo mecanismo autenticado que las exportaciones.
+- El cierre de un día con fecha sin cero (`2026-12-1`) quedaba registrado sin cancelar citas ni avisar: ahora se valida y normaliza.
+- Las licencias médicas ya no guardan motivo ni diagnóstico.
+
+### Añadido
+
+- Sección «Mis ausencias» en el dashboard del profesional: solicitar, registrar licencia, retirar y anular.
+- Motor de reglas de vacaciones y permisos (Código del Trabajo y Estatuto Administrativo).
+- Solicitudes de vacaciones, permisos, licencias médicas y faltas, con resolución por
+  superadmin o admin con `ausencias.resolver`, retiro y anulación (sin borrado).
+- Ficha laboral (régimen sin definir por defecto) y calendario de feriados.
+- La agenda bloquea al profesional durante una ausencia aprobada (motivo `profesional_ausente`).
+- Aprobar con citas pendientes exige decidir cancelarlas (con aviso) o mantenerlas.
+- Cola de correos con envío en segundo plano y 2 intentos por mensaje (`correo_cola`).
+- Cierre del centro por rango (feriado, receso, mantención) con motivo público/interno, avisos a estudiantes y profesionales, y reapertura.
+- Revisión Alembic `c5d7e9f1a234`.
+- Revisión Alembic `b4c6d8e0f123` y permisos `ausencias.resolver` y `ausencias.solicitar_propias`.
+
 ## Sin publicar — documentación de entrega, 19-11-2026
 
 ### Añadido

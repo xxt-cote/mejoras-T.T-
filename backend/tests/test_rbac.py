@@ -64,10 +64,11 @@ class RoleDefaultPermissionsTests(unittest.TestCase):
     def test_los_cuatro_roles_estan_definidos(self):
         self.assertEqual(set(ROLE_DEFAULT_PERMISSIONS.keys()), set(Role))
 
-    def test_catalogo_tiene_21_permisos(self):
+    def test_catalogo_tiene_23_permisos(self):
         # A.4.3 — 20 (Fase 3.1) + Permission.AGENDA_SOBRECUPO, capacidad
         # distinta de AGENDA_GESTIONAR (ver sobrecupo_policy_service).
-        self.assertEqual(len(list(Permission)), 21)
+        # + AUSENCIAS_RESOLVER y AUSENCIAS_SOLICITAR_PROPIAS (ausencias del personal).
+        self.assertEqual(len(list(Permission)), 23)
 
     def test_ningun_rol_tiene_permisos_duplicados_ni_desconocidos(self):
         for permisos in ROLE_DEFAULT_PERMISSIONS.values():

@@ -20,6 +20,7 @@ import { DocumentosCitaComponent } from '../shared/documentos-cita/documentos-ci
 import { CuestionarioOpcionalComponent } from './cuestionario-opcional/cuestionario-opcional';
 import { AdminHorarioComponent } from '../dashboard-admin/horario/admin-horario';
 import { MiFirmaComponent } from './mi-firma/mi-firma';
+import { ProfesionalAusenciasComponent } from './ausencias/profesional-ausencias';
 import { imprimirAgendaAislada } from '../dashboard-admin/horario/agenda-impresion';
 
 const API = environment.apiUrl;
@@ -27,7 +28,7 @@ const API = environment.apiUrl;
 @Component({
   selector: 'app-dashboard-profesional',
   standalone: true,
-  imports: [CalendarioInstitucionalComponent, FechaCentroPipe, CommonModule, FormsModule, PhotoCropperComponent, PhotoViewerComponent, CompletarAtencionComponent, DocumentosCitaComponent, CuestionarioOpcionalComponent, AdminHorarioComponent, MiFirmaComponent],
+  imports: [CalendarioInstitucionalComponent, FechaCentroPipe, CommonModule, FormsModule, PhotoCropperComponent, PhotoViewerComponent, CompletarAtencionComponent, DocumentosCitaComponent, CuestionarioOpcionalComponent, AdminHorarioComponent, MiFirmaComponent, ProfesionalAusenciasComponent],
   templateUrl: './dashboard-profesional.html',
   styleUrl: './dashboard-profesional.css'
 })
@@ -71,6 +72,7 @@ toggleSidebarMovil(): void {
       pacientes:          'Pacientes',
       'historial-clinico': 'Historial Clínico',
       solicitudes:        'Solicitudes',
+      ausencias:          'Mis ausencias',
       perfil:             'Configuración'
     };
     return map[this.seccionActiva] ?? 'SESAES';

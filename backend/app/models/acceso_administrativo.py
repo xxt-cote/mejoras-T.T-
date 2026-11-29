@@ -145,7 +145,8 @@ class AccesoAdminPermiso(Base):
             # app.services.sobrecupo_policy_service). El constraint
             # definitivo se crea directamente desde los modelos.
             "'agenda.sobrecupo', "
-            "'reportes.ver'"
+            "'reportes.ver', "
+            "'ausencias.resolver'"
             ")",
             name="ck_acceso_admin_permiso_valido",
         ),
