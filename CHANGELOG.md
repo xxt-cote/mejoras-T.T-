@@ -8,12 +8,26 @@ No se asigna una versión de release que todavía no ha sido publicada.
 
 ### Corregido
 
+- La capacidad de recetar ya no se concede por fragmentos de texto en cualquier parte de la especialidad: «Paramédico», «Higienista Dental», «Asistente Dental», «Secretaría Dental», «Estudiante en práctica – Medicina» o «Medicina Alternativa» no reciben nada. Una especialidad que no calza con ninguna regla no recibe nada.
+- Asignar o quitar una especialidad que prescribe (al crear o editar un profesional) es solo del superadmin; el intento de un ADMIN se rechaza con 403 y queda auditado.
+- `completar_cita` solo completa una cita pendiente: una cita completada, cancelada o con inasistencia ya no se sobrescribe. Reemitir un documento en una cita completada conserva el medicamento y las observaciones (antes los borraba). Un profesional no activo no registra atenciones.
+- Medicamento suministrado y observaciones de la atención tienen tope de 500 y 5000 caracteres (también en el formulario).
+- Las búsquedas de estudiantes (búsqueda global, listado, citas del admin e Historial Clínico del profesional) ignoran tildes, aceptan el RUT con o sin puntos y guion, tratan `%` y `_` como texto y limpian caracteres de control (un byte nulo daba error 500 en PostgreSQL). Los filtros de Configuración y Administradores del frontend hacen lo mismo.
+- La búsqueda global del admin ya no muestra resultados de una consulta anterior que llegó tarde.
+- Una ausencia no puede abarcar más de 366 días ni salirse de los años 2000 a 2100 (antes un rango hasta el año 9999 provocaba un error 500 tras ~2 s de CPU).
+- Las faltas solo se registran al personal; una licencia médica ya no se rechaza por solaparse con otra ausencia (se registra y se avisa a quien resuelve).
+- Los cambios de estado de una solicitud bloquean la fila (`FOR UPDATE`) para que dos resolutores simultáneos no la aprueben dos veces.
+- «Historial Clínico» y «Mis ausencias» ya no repiten su título dentro de la sección (una prueba vigila los tres dashboards).
+- La pantalla «Permisos delegados» muestra etiquetas legibles para `agenda.sobrecupo` y `ausencias.resolver` (antes la clave técnica).
+- `PLAN_DE_MEJORAS.md`: nueva sección 11 con el estado de ausencias, riesgos de producción, pruebas que dependen del reloj y lo que falta.
 - La descarga del PDF de una cita desde el panel de administración respondía 401 (usaba `window.open`, que no envía el token): ahora usa el mismo mecanismo autenticado que las exportaciones.
 - El cierre de un día con fecha sin cero (`2026-12-1`) quedaba registrado sin cancelar citas ni avisar: ahora se valida y normaliza.
 - Las licencias médicas ya no guardan motivo ni diagnóstico.
 
 ### Añadido
 
+- Pantalla «Ausencias» del panel de administración (visible con `ausencias.resolver`): lista de solicitudes con filtros, aprobar con decisión explícita sobre las citas afectadas (cancelar con aviso o mantener), rechazar y anular con motivo, confirmar licencias, ver y cancelar citas afectadas, y registrar faltas.
+- Pantalla «Cierres del centro» (visible con `agenda.gestionar`): cierre por rango con confirmación previa, motivo para estudiantes y personal separado de la nota interna, y reapertura con confirmación.
 - Sección «Mis ausencias» en el dashboard del profesional: solicitar, registrar licencia, retirar y anular.
 - Motor de reglas de vacaciones y permisos (Código del Trabajo y Estatuto Administrativo).
 - Solicitudes de vacaciones, permisos, licencias médicas y faltas, con resolución por

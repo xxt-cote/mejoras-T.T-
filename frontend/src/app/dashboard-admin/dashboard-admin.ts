@@ -1,6 +1,7 @@
 import { FechaCentroPipe } from '../shared/fecha-centro.pipe';
 import { calendarioCentro, fechaCentro, instanteCentro } from '../shared/tiempo-centro';
-import { etiquetasUnicas, normalizarTexto } from '../shared/text-normalization';
+import { coincideBusqueda, etiquetasUnicas, normalizarTexto } from '../shared/text-normalization';
+import { Subscription } from 'rxjs';
 import { Component, OnInit, ViewChild, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -30,6 +31,8 @@ import { AdminHorarioComponent, AgendaVista, AgendaMesCelda, AgendaDiaResumen } 
 import { imprimirAgendaAislada } from './horario/agenda-impresion';
 import { AdminConfiguracionComponent, ConfigTab } from './configuracion/admin-configuracion';
 import { AdminAdministradoresComponent } from './administradores/admin-administradores';
+import { AdminAusenciasComponent } from './ausencias/admin-ausencias';
+import { AdminCierresCentroComponent } from './cierres/admin-cierres-centro';
 import * as XLSX from 'xlsx';
 import {
   TablaCgr,
@@ -74,7 +77,7 @@ const API = environment.apiUrl;
 @Component({
   selector: 'app-dashboard-admin',
   standalone: true,
-  imports: [FechaCentroPipe, CommonModule, FormsModule, AdminCitasComponent, AdminProfesionalesComponent, AdminPerfilComponent, AdminHistorialComponent, AdminReportesComponent, AdminEstudiantesComponent, AdminInicioComponent, SuperadminInicioComponent, AdminHorarioComponent, AdminConfiguracionComponent, AdminAdministradoresComponent],
+  imports: [FechaCentroPipe, CommonModule, FormsModule, AdminCitasComponent, AdminProfesionalesComponent, AdminPerfilComponent, AdminHistorialComponent, AdminReportesComponent, AdminEstudiantesComponent, AdminInicioComponent, SuperadminInicioComponent, AdminHorarioComponent, AdminConfiguracionComponent, AdminAdministradoresComponent, AdminAusenciasComponent, AdminCierresCentroComponent],
   templateUrl: './dashboard-admin.html',
   styleUrl: './dashboard-admin.css',
   encapsulation: ViewEncapsulation.None
@@ -127,7 +130,8 @@ toggleSidebarMovil(): void {
       citas: 'Gestión de Citas', profesional: 'Gestión de Profesionales',
       estudiantes: 'Estudiantes', historial: 'Historial de Atenciones',
       reportes: 'Reportes', configuracion: 'Configuración del Sistema',
-      miperfil: 'Mi Perfil', administradores: 'Administradores'
+      miperfil: 'Mi Perfil', administradores: 'Administradores',
+      ausencias: 'Ausencias del personal', cierres: 'Cierres del centro'
     };
     return map[this.seccionActiva] ?? 'SESAES';
   }
@@ -312,6 +316,13 @@ toggleSidebarMovil(): void {
       // /dashboard/admin y la diferencia es puramente de permiso.
       case 'administradores':
         return this.hasPermission('roles.gestionar');
+      // Ausencias del personal: resolver solicitudes es una capacidad explícita (superadmin o admin
+      // con `ausencias.resolver`). El cierre del centro exige agenda.gestionar; el backend además
+      // pide alcance institucional y responde 403 con un mensaje claro si no lo tiene.
+      case 'ausencias':
+        return this.hasPermission('ausencias.resolver');
+      case 'cierres':
+        return this.hasPermission('agenda.gestionar');
       default:
         return false;
     }
@@ -549,13 +560,21 @@ toggleSidebarMovil(): void {
     return this.resultadosBusquedaGlobal.profesionales.length > 0 || this.resultadosBusquedaGlobal.estudiantes.length > 0;
   }
 
+  /** Consulta de estudiantes en curso: se cancela al escribir de nuevo para que una respuesta lenta no pise a la última. */
+  private busquedaGlobalSub?: Subscription;
+
   buscarGlobal(): void {
+    this.busquedaGlobalSub?.unsubscribe();
+    this.busquedaGlobalSub = undefined;
+
     const q = this.busquedaGlobal.trim().toLowerCase();
-    if (q.length < 2) { this.resultadosBusquedaGlobal = { profesionales: [], estudiantes: [] }; return; }
+    if (q.length < 2) {
+      this.resultadosBusquedaGlobal = { profesionales: [], estudiantes: [] };
+      this.buscandoGlobal = false;
+      return;
+    }
     const profs = this.hasPermission('profesionales.ver')
-      ? this.profesionales.filter(p =>
-          p.nombre?.toLowerCase().includes(q) || p.especialidad?.toLowerCase().includes(q)
-        ).slice(0, 5)
+      ? this.profesionales.filter(p => coincideBusqueda(q, p.nombre, p.especialidad)).slice(0, 5)
       : [];
 
     this.resultadosBusquedaGlobal = { profesionales: profs, estudiantes: [] };
@@ -566,13 +585,13 @@ toggleSidebarMovil(): void {
     }
 
     this.buscandoGlobal = true;
-    this.http.get<any[]>(`${API}/admin/estudiantes?q=${encodeURIComponent(q)}`).subscribe({
+    this.busquedaGlobalSub = this.http.get<any[]>(`${API}/admin/estudiantes?q=${encodeURIComponent(q)}`).subscribe({
       next: (data) => {
         this.resultadosBusquedaGlobal = { profesionales: profs, estudiantes: (data ?? []).slice(0, 5) };
         this.buscandoGlobal = false;
         this.cdr.detectChanges();
       },
-      error: () => { this.buscandoGlobal = false; }
+      error: () => { this.buscandoGlobal = false; this.cdr.detectChanges(); }
     });
   }
 

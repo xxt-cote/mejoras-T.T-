@@ -14,6 +14,7 @@ cuestionario, diagnóstico, etc.).
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.busqueda import filtro_texto
 from app.database import get_db
 from app.models.cita import Cita
 from app.models.profesional import Profesional
@@ -143,19 +144,15 @@ def listar_citas_admin(
             )
         )
 
-    if estudiante and estudiante.strip():
-        patron = f"%{estudiante.strip()}%"
-
+    condicion_estudiante = filtro_texto([Usuario.nombre], estudiante, columnas_rut=[Usuario.rut])
+    if condicion_estudiante is not None:
         query = (
             query
             .join(
                 Usuario,
                 Cita.estudiante_id == Usuario.id,
             )
-            .filter(
-                Usuario.nombre.ilike(patron)
-                | Usuario.rut.ilike(patron)
-            )
+            .filter(condicion_estudiante)
         )
 
     if fecha_inicio:

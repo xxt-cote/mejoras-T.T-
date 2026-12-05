@@ -1,4 +1,5 @@
 from app.tiempo import ahora_local
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -40,6 +41,7 @@ from app.rbac.admin_authorization import (
     obtener_alcance_administrativo_efectivo,
     especialidad_permitida_por_alcance,
 )
+from app.rbac.roles import Role, normalizar_rol
 from app.services.agenda_disponibilidad_service import (
     adquirir_lock_agenda_profesional_fecha,
     hay_solapamiento_con_cita_activa,
@@ -47,6 +49,7 @@ from app.services.agenda_disponibilidad_service import (
     canonicalizar_fecha_valida,
     validar_horario_aprobado_slot,
 )
+from app.services.capacidades_por_defecto import prescribe
 from app.services.cita_origen_service import resolver_origen_cita
 from app.services import reportes_resumen_service as reportes_svc
 from app.services import reportes_export_service as reportes_export_svc
@@ -374,13 +377,11 @@ def buscar_estudiantes(
     if len(q) < 2:
         return []
 
-    query = db.query(Usuario).filter(
-        Usuario.rol == "estudiante",
-        (
-            Usuario.nombre.ilike(f"%{q}%")
-            | Usuario.rut.ilike(f"%{q}%")
-        ),
-    )
+    condicion = filtro_texto([Usuario.nombre], q, columnas_rut=[Usuario.rut])
+    if condicion is None:  # solo espacios o caracteres de control: no es una búsqueda
+        return []
+
+    query = db.query(Usuario).filter(Usuario.rol == "estudiante", condicion)
 
     if not alcance.institucional:
         ids_profesionales = _ids_profesionales_en_alcance(
@@ -487,20 +488,13 @@ def listar_estudiantes(
             .distinct()
         )
 
-    if q:
-        query = query.filter(
-            (
-                Usuario.nombre.ilike(f"%{q}%")
-                | Usuario.rut.ilike(f"%{q}%")
-            )
-        )
+    condicion_q = filtro_texto([Usuario.nombre], q, columnas_rut=[Usuario.rut])
+    if condicion_q is not None:
+        query = query.filter(condicion_q)
 
-    if carrera:
-        query = query.filter(
-            Usuario.carrera.ilike(
-                f"%{carrera}%"
-            )
-        )
+    condicion_carrera = filtro_texto([Usuario.carrera], carrera)
+    if condicion_carrera is not None:
+        query = query.filter(condicion_carrera)
 
     total = query.count()
 
@@ -965,6 +959,31 @@ def get_profesionales_admin(db: Session = Depends(get_db), current_user: dict = 
     ]
 
 
+def _exigir_superadmin_si_cambia_prescripcion(
+    db: Session, current_user: dict, actual: Optional[str], nueva: Optional[str], *, profesional_id: Optional[int] = None,
+) -> None:
+    """
+    La capacidad de recetar sale de la especialidad (capacidades_por_defecto). Por eso asignar o quitar una
+    especialidad que prescribe equivale a otorgar o retirar esa capacidad y no puede hacerla un ADMIN con
+    solo `profesionales.gestionar`: queda reservado al superadmin (el token ya fue validado por get_current_user).
+    Cambiar entre especialidades que dejan igual la capacidad de prescribir sí lo puede hacer un ADMIN.
+    """
+    if prescribe(actual) == prescribe(nueva):
+        return
+    if normalizar_rol(current_user.get("rol")) is Role.SUPERADMIN:
+        return
+    registrar_evento_auditoria(
+        db, current_user, "Denegó asignar una especialidad que prescribe", resultado="denegado",
+        entidad="profesional", entidad_id=profesional_id,
+        detalle=f"de={actual or '—'}; a={nueva or '—'}",
+    )
+    db.commit()
+    raise HTTPException(
+        status_code=403,
+        detail="Solo el superadmin puede asignar o quitar una especialidad que habilita recetar.",
+    )
+
+
 @router.post("/profesionales")
 def crear_profesional(
     datos: ProfesionalCreate,
@@ -1011,6 +1030,8 @@ def crear_profesional(
             status_code=400,
             detail="Color identificador no permitido",
         )
+
+    _exigir_superadmin_si_cambia_prescripcion(db, current_user, None, datos.especialidad)
 
     if not password_cumple_politica(datos.password) or len(datos.password.encode("utf-8")) > 72:
         raise HTTPException(status_code=422, detail=PASSWORD_POLICY_MESSAGE + " Máximo 72 bytes UTF-8.")
@@ -1150,6 +1171,11 @@ def actualizar_profesional(
         raise HTTPException(
             status_code=400,
             detail="Color identificador no permitido",
+        )
+
+    if datos.especialidad is not None:
+        _exigir_superadmin_si_cambia_prescripcion(
+            db, current_user, prof.especialidad, datos.especialidad, profesional_id=prof.id,
         )
 
     usuario_contacto = db.query(Usuario).filter(Usuario.id == prof.usuario_id).first() if prof.usuario_id else None

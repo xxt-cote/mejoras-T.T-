@@ -52,3 +52,23 @@ def test_los_permisos_por_defecto_del_profesional_y_del_estudiante_coinciden():
         assert set(_permisos_en(m.group(1))) == {p.value for p in ROLE_DEFAULT_PERMISSIONS[rol]}, (
             f"Los permisos por defecto de {rol.value} difieren entre backend y frontend"
         )
+
+
+EDITOR_ACCESO = (Path(__file__).resolve().parents[2]
+                 / "frontend/src/app/dashboard-admin/administradores/acceso/admin-acceso-administrativo.ts")
+
+
+@pytest.mark.skipif(not EDITOR_ACCESO.exists(), reason="El repositorio no incluye el frontend.")
+def test_todo_permiso_que_el_superadmin_puede_otorgar_tiene_etiqueta_legible():
+    """Sin etiqueta, la pantalla «Permisos delegados» muestra la clave técnica (p. ej. «ausencias.resolver»)."""
+    from app.rbac.admin_access import PERMISOS_ADMIN_OPERATIVOS
+
+    fuente = EDITOR_ACCESO.read_text(encoding="utf-8")
+    bloque = re.search(r"permisoVisual\(permiso: Permission\).*?return etiquetas\[permiso\]", fuente, re.S)
+    assert bloque, "No se encontró permisoVisual() en el editor de acceso administrativo"
+    con_etiqueta = set(re.findall(r"'([a-z_]+\.[a-z_]+)'\s*:", bloque.group(0)))
+    sin_etiqueta = {p.value for p in PERMISOS_ADMIN_OPERATIVOS} - con_etiqueta
+    assert not sin_etiqueta, (
+        f"Estos permisos se pueden otorgar pero la pantalla los muestra con su clave técnica: {sorted(sin_etiqueta)}. "
+        "Agrégalos a permisoVisual() en admin-acceso-administrativo.ts."
+    )

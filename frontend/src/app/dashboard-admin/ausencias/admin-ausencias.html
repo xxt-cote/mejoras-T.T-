@@ -1,0 +1,126 @@
+<section class="aa-wrap" aria-label="Ausencias del personal">
+  <p class="aa-sub">Solicitudes de vacaciones, permisos y licencias del personal de tu alcance. Nada se borra: se rechaza o se anula con motivo.</p>
+
+  <div class="aa-filtros" role="group" aria-label="Filtrar por estado">
+    <button type="button" class="aa-chip" *ngFor="let f of filtros" [class.aa-chip-activo]="filtro === f.valor"
+            [attr.aria-pressed]="filtro === f.valor" (click)="cambiarFiltro(f.valor)">{{ f.nombre }}</button>
+  </div>
+
+  <p class="aa-error" *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>
+  <p class="aa-error" *ngIf="error" role="alert">{{ error }}</p>
+  <p class="aa-exito" *ngIf="exito" role="status" aria-live="polite">{{ exito }}</p>
+
+  <!-- ═══ Decisión sobre las citas afectadas al aprobar ═══ -->
+  <div class="aa-panel aa-panel-atencion" *ngIf="decision" role="alertdialog" aria-labelledby="aa-dec-t" aria-describedby="aa-dec-d">
+    <h3 id="aa-dec-t" class="aa-h3">Hay citas en esas fechas</h3>
+    <p id="aa-dec-d" class="aa-texto">{{ decision.mensaje }}</p>
+    <ul class="aa-citas">
+      <li *ngFor="let c of decision.citas">{{ fecha(c.fecha) }} {{ c.hora }} · {{ c.estudiante }}</li>
+    </ul>
+    <p class="aa-ayuda">Si las cancelas, cada estudiante recibe un aviso (sin indicar el motivo de la ausencia). Si las mantienes, deberás reubicarlas tú; la agenda queda bloqueada para nuevas citas de todos modos.</p>
+    <div class="aa-acciones">
+      <button type="button" class="aa-btn" (click)="volverDeDecision()" [disabled]="procesandoId !== null">Volver</button>
+      <button type="button" class="aa-btn" (click)="elegirCitas('mantener')" [disabled]="procesandoId !== null">Aprobar y mantener las citas</button>
+      <button type="button" class="aa-btn aa-btn-prim" (click)="elegirCitas('cancelar')" [disabled]="procesandoId !== null">
+        Aprobar y cancelar las {{ decision.citas.length }} cita(s)
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ Motivo para rechazar o anular ═══ -->
+  <div class="aa-panel aa-panel-atencion" *ngIf="accion" role="alertdialog" aria-labelledby="aa-acc-t">
+    <h3 id="aa-acc-t" class="aa-h3">{{ accion.tipo === 'rechazar' ? 'Rechazar solicitud' : 'Anular ausencia' }}</h3>
+    <p class="aa-texto">
+      {{ nombre(accion.solicitud) }} · {{ accion.solicitud.tipo_nombre }} · {{ rango(accion.solicitud) }}.
+      <ng-container *ngIf="accion.tipo === 'anular'"> La agenda de la persona se reabrirá desde esa fecha. <strong>No se puede deshacer.</strong></ng-container>
+      <ng-container *ngIf="accion.tipo === 'rechazar'"> La persona verá este motivo.</ng-container>
+    </p>
+    <label class="aa-campo">
+      <span>Motivo (mínimo {{ minMotivo }} caracteres)</span>
+      <textarea rows="2" maxlength="500" name="motivoAccion" [(ngModel)]="motivo" [ngModelOptions]="{ standalone: true }"></textarea>
+    </label>
+    <div class="aa-acciones">
+      <button type="button" class="aa-btn" (click)="cancelarAccion()" [disabled]="procesandoId !== null">Volver</button>
+      <button type="button" class="aa-btn aa-btn-peligro" (click)="confirmarAccion()" [disabled]="!puedeConfirmarAccion">
+        {{ accion.tipo === 'rechazar' ? 'Sí, rechazar' : 'Sí, anular' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ Citas afectadas de una ausencia aprobada ═══ -->
+  <div class="aa-panel" *ngIf="citasDe" role="region" aria-labelledby="aa-cit-t">
+    <h3 id="aa-cit-t" class="aa-h3">Citas afectadas de {{ nombre(citasDe.solicitud) }}</h3>
+    <p class="aa-texto" *ngIf="!citasDe.citas.length">No hay citas pendientes dentro de esa ausencia.</p>
+    <ul class="aa-citas" *ngIf="citasDe.citas.length">
+      <li *ngFor="let c of citasDe.citas">{{ fecha(c.fecha) }} {{ c.hora }} · {{ c.estudiante }}</li>
+    </ul>
+    <div class="aa-acciones">
+      <button type="button" class="aa-btn" (click)="cerrarCitas()">Cerrar</button>
+      <button type="button" class="aa-btn aa-btn-peligro" *ngIf="citasDe.citas.length" (click)="cancelarCitas()" [disabled]="procesandoId !== null">
+        Cancelar las {{ citasDe.citas.length }} cita(s) y avisar
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ Lista ═══ -->
+  <p class="aa-vacio" *ngIf="!cargando && !errorCarga && !solicitudes.length">No hay solicitudes en este estado.</p>
+  <p class="aa-vacio" *ngIf="cargando">Cargando…</p>
+
+  <ul class="aa-lista" *ngIf="solicitudes.length">
+    <li class="aa-item" *ngFor="let s of solicitudes; trackBy: trackPorId"
+        [class.aa-item-inactivo]="s.estado === 'rechazada' || s.estado === 'retirada' || s.estado === 'anulada'">
+      <div class="aa-item-cab">
+        <strong>{{ nombre(s) }}</strong>
+        <span class="aa-esp" *ngIf="s.solicitante?.especialidad">{{ s.solicitante.especialidad }}</span>
+        <span class="aa-badge" [ngClass]="'aa-estado-' + s.estado">{{ etiquetaEstado[s.estado] }}</span>
+        <span class="aa-badge aa-fase" *ngIf="fase(s) as f">{{ etiquetaFase[f] }}</span>
+      </div>
+      <p class="aa-item-linea">
+        {{ s.tipo_nombre }} · {{ rango(s) }} · {{ s.dias }} {{ s.dias === 1 ? 'día' : 'días' }}<span *ngIf="s.medio_dia"> (medio día)</span>
+        <span *ngIf="s.folio_licencia"> · Folio {{ s.folio_licencia }}</span>
+      </p>
+      <p class="aa-item-extra" *ngIf="s.motivo">Comentario: {{ s.motivo }}</p>
+      <ul class="aa-avisos" *ngIf="s.advertencias.length && s.estado === 'pendiente'">
+        <li *ngFor="let a of s.advertencias">{{ a }}</li>
+      </ul>
+      <p class="aa-item-extra" *ngIf="s.motivo_resolucion">Motivo de la resolución: {{ s.motivo_resolucion }}</p>
+      <p class="aa-item-extra" *ngIf="s.motivo_anulacion">Motivo de la anulación: {{ s.motivo_anulacion }}</p>
+      <p class="aa-item-extra" *ngIf="s.tipo === 'licencia_medica' && s.estado === 'aprobada'">
+        {{ s.confirmada ? 'Licencia confirmada.' : 'Licencia vigente, pendiente de confirmación.' }}
+      </p>
+
+      <div class="aa-acciones" *ngIf="puedeResolver(s) || puedeConfirmarLicencia(s) || puedeAnular(s)">
+        <ng-container *ngIf="puedeResolver(s)">
+          <button type="button" class="aa-btn aa-btn-prim" (click)="aprobar(s)" [disabled]="procesandoId !== null">Aprobar</button>
+          <button type="button" class="aa-btn" (click)="pedirMotivo('rechazar', s)" [disabled]="procesandoId !== null">Rechazar</button>
+        </ng-container>
+        <button type="button" class="aa-btn aa-btn-prim" *ngIf="puedeConfirmarLicencia(s)" (click)="confirmarLicencia(s)" [disabled]="procesandoId !== null">Confirmar licencia</button>
+        <ng-container *ngIf="puedeAnular(s)">
+          <button type="button" class="aa-btn" (click)="verCitas(s)">Ver citas afectadas</button>
+          <button type="button" class="aa-btn" (click)="pedirMotivo('anular', s)" [disabled]="procesandoId !== null">Anular</button>
+        </ng-container>
+      </div>
+    </li>
+  </ul>
+
+  <!-- ═══ Registrar una falta ═══ -->
+  <details class="aa-falta" *ngIf="personal.length">
+    <summary>Registrar una falta</summary>
+    <form (ngSubmit)="registrarFalta()" class="aa-falta-form">
+      <label class="aa-campo aa-ancho">
+        <span>Persona</span>
+        <select name="persona" [(ngModel)]="falta.usuario_id">
+          <option value="">Elige a la persona…</option>
+          <option *ngFor="let p of personal" [ngValue]="p.usuario_id">{{ p.nombre }}<ng-container *ngIf="p.especialidad"> · {{ p.especialidad }}</ng-container></option>
+        </select>
+      </label>
+      <label class="aa-campo"><span>Desde</span><input type="date" name="faltaDesde" [(ngModel)]="falta.desde" (ngModelChange)="alCambiarDesdeFalta()" /></label>
+      <label class="aa-campo"><span>Hasta</span><input type="date" name="faltaHasta" [(ngModel)]="falta.hasta" [min]="falta.desde" /></label>
+      <label class="aa-campo aa-ancho"><span>Comentario (opcional)</span><textarea rows="2" maxlength="500" name="faltaMotivo" [(ngModel)]="falta.motivo"></textarea></label>
+      <p class="aa-ayuda aa-ancho" *ngIf="problemaFalta">{{ problemaFalta }}</p>
+      <div class="aa-acciones aa-ancho">
+        <button type="submit" class="aa-btn aa-btn-prim" [disabled]="!puedeRegistrarFalta">{{ registrandoFalta ? 'Registrando…' : 'Registrar falta' }}</button>
+      </div>
+    </form>
+  </details>
+</section>

@@ -1,10 +1,5 @@
-<section class="au-wrap" aria-labelledby="au-titulo">
-  <header class="au-cab">
-    <div>
-      <h2 id="au-titulo" class="au-titulo">Mis ausencias</h2>
-      <p class="au-sub">Solicita vacaciones o permisos y registra tus licencias médicas. Nada se borra: puedes retirar o anular.</p>
-    </div>
-  </header>
+<section class="au-wrap" aria-label="Mis ausencias">
+  <p class="au-sub">Solicita vacaciones o permisos y registra tus licencias médicas. Nada se borra: puedes retirar o anular.</p>
 
   <p class="au-aviso" *ngIf="avisoRegimen" role="note">{{ avisoRegimen }}</p>
   <p class="au-error" *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>

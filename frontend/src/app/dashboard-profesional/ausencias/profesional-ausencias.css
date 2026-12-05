@@ -1,7 +1,5 @@
 .au-wrap { max-width: 760px; }
-.au-cab { margin-bottom: 14px; }
-.au-titulo { margin: 0; font-size: 20px; color: var(--prof-text, #102e29); }
-.au-sub { margin: 4px 0 0; font-size: 13px; color: var(--prof-text-2, #5c706d); }
+.au-sub { margin: 0 0 14px; font-size: 13px; color: var(--prof-text-2, #5c706d); }
 .au-h3 { margin: 0 0 10px; font-size: 15px; color: var(--prof-text, #102e29); }
 .au-h3-lista { margin-top: 22px; }
 .au-caja, .au-confirma { border: 1px solid var(--prof-border, #dce5e2); border-radius: 12px; padding: 16px; background: var(--prof-card, #fff); margin-bottom: 14px; }

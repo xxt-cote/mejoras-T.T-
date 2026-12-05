@@ -10,14 +10,27 @@ ADICIONALES y supervisadas — por ejemplo, enfermería, que no trae nada de
 fábrica y requiere que un administrador lo autorice.
 
 No todos los profesionales recetan: lo que se concede depende de la
-especialidad, comparando el nombre normalizado (sin tildes ni mayúsculas) por
-fragmentos, para cubrir variantes como "Medicina General" o "Medicina Interna".
-Una especialidad que no calza con ninguna regla no recibe nada (fail-closed).
+especialidad. La regla mira la PRIMERA palabra con significado del nombre
+normalizado (sin tildes ni mayúsculas, ignorando rellenos iniciales como
+"Especialista en"), para cubrir variantes como "Medicina General" o
+"Médico Cirujano", y descarta cargos que no son la profesión aunque la
+mencionen: "Paramédico", "Higienista Dental", "Secretaría Dental",
+"Estudiante en práctica – Medicina" o "Medicina Alternativa" no reciben nada.
+Buscar fragmentos en CUALQUIER parte del texto (como hacía la versión
+anterior) concedía receta a esos cargos. Una especialidad que no calza con
+ninguna regla no recibe nada (fail-closed); para otorgarle algo, el superadmin
+usa las autorizaciones adicionales.
+
+Cambiar a un profesional hacia o desde una especialidad que prescribe es una
+decisión del superadmin (ver admin.py), porque equivale a otorgar o quitar la
+capacidad de recetar.
 
 Para ajustar quién puede qué, se edita ÚNICAMENTE esta tabla.
 """
 
 from __future__ import annotations
+
+import re
 
 from sqlalchemy.orm import Session
 
@@ -31,10 +44,28 @@ _COMPLETAS = frozenset({
 })
 _SOLO_JUSTIFICATIVO = frozenset({ClinicalCapability.EMITIR_JUSTIFICATIVO.value})
 
-# (fragmentos del nombre normalizado de la especialidad, capacidades que trae)
+# Capacidades que equivalen a prescribir: asignarlas o quitarlas es decisión del superadmin.
+CAPACIDADES_DE_PRESCRIPCION = frozenset({
+    ClinicalCapability.EMITIR_RECETA.value,
+    ClinicalCapability.REGISTRAR_MEDICAMENTO_SUMINISTRADO.value,
+})
+
+_RE_PALABRA = re.compile(r"[a-z0-9]+")
+
+# Palabras que no forman parte de la profesión y se ignoran al comienzo: "Especialista en Medicina Interna".
+_RELLENO_INICIAL = frozenset({"especialista", "en", "de", "del", "la", "el", "los", "las", "y"})
+
+# Si CUALQUIER palabra del nombre empieza así, el cargo no es la profesión (apoyo, administrativo,
+# en formación o medicina no regulada) y no recibe nada de fábrica.
+_EXCLUSIONES = (
+    "paramedic", "higienist", "asistente", "auxiliar", "tecnic", "secretar", "administrativ",
+    "estudiante", "alumn", "practicante", "alternativ", "complementari", "natur", "veterinari",
+)
+
+# (comienzos del nombre normalizado, capacidades que trae). Cada comienzo se compara con el INICIO del nombre.
 _REGLAS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
     # Prescriben medicamentos.
-    (("medicina", "medico", "odontolog", "dental", "otorrino", "psiquiatr", "pediatr",
+    (("medicina", "medico", "odontolog", "dentista", "cirujano dentista", "otorrino", "psiquiatr", "pediatr",
       "ginecolog", "dermatolog", "traumatolog", "cardiolog", "oftalmolog", "urolog",
       "neurolog", "gastroenterolog", "endocrinolog", "reumatolog", "geriatr"), _COMPLETAS),
     # No prescriben, pero sí certifican su atención.
@@ -48,10 +79,23 @@ def capacidades_por_defecto(especialidad: str | None) -> frozenset[str]:
     clave = normalizar_especialidad(especialidad)
     if not clave:
         return frozenset()
-    for fragmentos, capacidades in _REGLAS:
-        if any(f in clave for f in fragmentos):
+    palabras = _RE_PALABRA.findall(clave)
+    while palabras and palabras[0] in _RELLENO_INICIAL:
+        palabras.pop(0)
+    if not palabras:
+        return frozenset()
+    if any(p.startswith(ex) for p in palabras for ex in _EXCLUSIONES):
+        return frozenset()
+    nombre = " ".join(palabras)
+    for comienzos, capacidades in _REGLAS:
+        if any(nombre.startswith(c) for c in comienzos):
             return capacidades
     return frozenset()
+
+
+def prescribe(especialidad: str | None) -> bool:
+    """True si la especialidad trae de fábrica la capacidad de recetar o registrar medicamento."""
+    return bool(capacidades_por_defecto(especialidad) & CAPACIDADES_DE_PRESCRIPCION)
 
 
 def capacidades_efectivas_profesional(especialidad: str | None, db: Session) -> list[str]:

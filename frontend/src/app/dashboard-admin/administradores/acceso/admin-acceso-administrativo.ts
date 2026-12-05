@@ -315,9 +315,20 @@ export class AdminAccesoAdministrativoComponent implements OnInit {
       'profesionales.gestionar': 'Gestionar profesionales',
       'agenda.ver': 'Ver agenda',
       'agenda.gestionar': 'Gestionar agenda',
+      'agenda.sobrecupo': 'Autorizar sobrecupos',
+      'ausencias.resolver': 'Resolver ausencias del personal',
       'reportes.ver': 'Ver reportes'
     };
     return etiquetas[permiso] ?? permiso;
+  }
+
+  /** Aclaración breve para los permisos con más efecto; los demás se explican solos. */
+  permisoDescripcion(permiso: Permission): string | null {
+    const descripciones: Partial<Record<Permission, string>> = {
+      'agenda.sobrecupo': 'Permite agendar una cita por sobrecupo cuando el horario ya está ocupado.',
+      'ausencias.resolver': 'Aprueba o rechaza vacaciones y permisos del personal de su alcance y decide qué pasa con las citas afectadas.'
+    };
+    return descripciones[permiso] ?? null;
   }
 
   private aplicarAcceso(acceso: AccesoAdministrativoGestion): void {

@@ -1,0 +1,85 @@
+<section class="cc-wrap" aria-label="Cierres del centro">
+  <p class="cc-sub">Cierra el centro por feriados, recesos o mantención. Se cancelan las citas de los días hábiles del rango y se avisa por correo a los estudiantes afectados y al personal.</p>
+
+  <p class="cc-error" *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>
+  <p class="cc-error" *ngIf="error" role="alert">{{ error }}</p>
+  <p class="cc-exito" *ngIf="exito" role="status" aria-live="polite">{{ exito }}</p>
+
+  <!-- ═══ Formulario ═══ -->
+  <form class="cc-caja" (ngSubmit)="revisar()" aria-labelledby="cc-nuevo" *ngIf="!confirmando">
+    <h3 id="cc-nuevo" class="cc-h3">Nuevo cierre</h3>
+    <div class="cc-grid">
+      <label class="cc-campo">
+        <span>Tipo</span>
+        <select name="tipo" [(ngModel)]="form.tipo">
+          <option value="">Elige un tipo…</option>
+          <option *ngFor="let t of tipos" [value]="t.valor">{{ t.nombre }}</option>
+        </select>
+      </label>
+      <label class="cc-campo"><span>Desde</span><input type="date" name="desde" [min]="hoy" [(ngModel)]="form.desde" (ngModelChange)="alCambiarDesde()" /></label>
+      <label class="cc-campo"><span>Hasta</span><input type="date" name="hasta" [min]="form.desde || hoy" [(ngModel)]="form.hasta" /></label>
+      <label class="cc-campo cc-ancho">
+        <span>Motivo para estudiantes y personal</span>
+        <input type="text" name="motivoPublico" maxlength="200" [(ngModel)]="form.motivo_publico" placeholder="Ej: Receso de invierno" />
+        <small class="cc-ayuda">Este texto se envía por correo. No incluyas datos sensibles.</small>
+      </label>
+      <label class="cc-campo cc-ancho">
+        <span>Nota interna (opcional)</span>
+        <textarea name="motivoInterno" rows="2" maxlength="1000" [(ngModel)]="form.motivo_interno"></textarea>
+        <small class="cc-ayuda">Solo la ve la administración; nunca se envía.</small>
+      </label>
+    </div>
+    <p class="cc-ayuda" *ngIf="form.desde && form.hasta && !problema && !sinDiasHabiles">Se cerrarán {{ diasHabiles }} día(s) hábil(es) (lunes a viernes).</p>
+    <p class="cc-error" *ngIf="sinDiasHabiles">El rango solo incluye sábados y domingos: no hay días hábiles que cerrar.</p>
+    <p class="cc-ayuda" *ngIf="problema && form.tipo">{{ problema }}</p>
+    <div class="cc-acciones">
+      <button type="submit" class="cc-btn cc-btn-prim" [disabled]="!puedeRevisar">Revisar cierre</button>
+    </div>
+  </form>
+
+  <!-- ═══ Confirmación ═══ -->
+  <div class="cc-caja cc-atencion" *ngIf="confirmando" role="alertdialog" aria-labelledby="cc-conf-t" aria-describedby="cc-conf-d">
+    <h3 id="cc-conf-t" class="cc-h3">Confirmar cierre del centro</h3>
+    <p id="cc-conf-d" class="cc-texto">
+      {{ etiquetaTipo(form.tipo) }} del {{ fecha(form.desde) }} al {{ fecha(form.hasta) }} ({{ diasHabiles }} día(s) hábil(es)).
+      Motivo: «{{ form.motivo_publico.trim() }}».
+    </p>
+    <p class="cc-texto"><strong>Se cancelarán todas las citas pendientes de esos días</strong> y se enviarán correos a los estudiantes afectados y a todo el personal activo. Podrás reabrir el cierre, pero las citas canceladas no se restauran.</p>
+    <div class="cc-acciones">
+      <button type="button" class="cc-btn" (click)="volverAlFormulario()" [disabled]="enviando">Volver</button>
+      <button type="button" class="cc-btn cc-btn-peligro" (click)="confirmarCierre()" [disabled]="enviando">{{ enviando ? 'Cerrando…' : 'Sí, cerrar el centro' }}</button>
+    </div>
+  </div>
+
+  <!-- ═══ Confirmación de reapertura ═══ -->
+  <div class="cc-caja cc-atencion" *ngIf="reabriendo" role="alertdialog" aria-labelledby="cc-reab-t" aria-describedby="cc-reab-d">
+    <h3 id="cc-reab-t" class="cc-h3">Reabrir cierre</h3>
+    <p id="cc-reab-d" class="cc-texto">
+      Vas a reabrir el cierre {{ etiquetaTipo(reabriendo.tipo).toLowerCase() }} del {{ rango(reabriendo) }}. Se reabren solo los días que aún no pasan y se avisa al personal y a los estudiantes cuyas citas se cancelaron.
+      <strong>Las citas canceladas no se restauran.</strong>
+    </p>
+    <p class="cc-error" *ngIf="errorReapertura" role="alert">{{ errorReapertura }}</p>
+    <div class="cc-acciones">
+      <button type="button" class="cc-btn" (click)="cancelarReapertura()" [disabled]="procesandoReapertura">Volver</button>
+      <button type="button" class="cc-btn cc-btn-peligro" (click)="confirmarReapertura()" [disabled]="procesandoReapertura">{{ procesandoReapertura ? 'Reabriendo…' : 'Sí, reabrir' }}</button>
+    </div>
+  </div>
+
+  <!-- ═══ Historial ═══ -->
+  <h3 class="cc-h3 cc-h3-lista">Cierres registrados</h3>
+  <p class="cc-vacio" *ngIf="cargando">Cargando…</p>
+  <p class="cc-vacio" *ngIf="!cargando && !errorCarga && !cierres.length">Aún no hay cierres registrados.</p>
+  <ul class="cc-lista" *ngIf="cierres.length">
+    <li class="cc-item" *ngFor="let c of cierres; trackBy: trackPorId" [class.cc-item-inactivo]="c.estado === 'reabierto'">
+      <div class="cc-item-cab">
+        <strong>{{ etiquetaTipo(c.tipo) }} · {{ rango(c) }}</strong>
+        <span class="cc-badge" [ngClass]="'cc-estado-' + c.estado">{{ c.estado === 'vigente' ? 'Vigente' : 'Reabierto' }}</span>
+      </div>
+      <p class="cc-item-linea">{{ c.motivo_publico }}</p>
+      <p class="cc-ayuda" *ngIf="c.motivo_interno">Nota interna: {{ c.motivo_interno }}</p>
+      <div class="cc-acciones" *ngIf="c.estado === 'vigente'">
+        <button type="button" class="cc-btn" (click)="pedirReapertura(c)">Reabrir</button>
+      </div>
+    </li>
+  </ul>
+</section>

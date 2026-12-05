@@ -1,3 +1,4 @@
+import { coincideBusqueda } from '../../shared/text-normalization';
 import { FechaCentroPipe } from '../../shared/fecha-centro.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -133,11 +134,6 @@ export class AdminConfiguracionComponent {
   // ── Filtro LOCAL de Rol/Estado/texto para Profesionales y
   // Administradores (listas ya cargadas completas, acotadas). Estudiantes
   // usa búsqueda real en backend (buscarUsuarios.emit()) por volumen. ──
-  private coincideBusqueda(valor: string | null | undefined): boolean {
-    if (!this.usuariosBusqueda.trim()) return true;
-    return (valor ?? '').toLowerCase().includes(this.usuariosBusqueda.trim().toLowerCase());
-  }
-
   get estudiantesFiltrados(): any[] {
     if (!this.usuariosFiltroEstado) return this.usuariosEstudiantes;
     const quiereActivo = this.usuariosFiltroEstado === 'activo';
@@ -148,7 +144,7 @@ export class AdminConfiguracionComponent {
   get profesionalesFiltrados(): any[] {
     return this.usuariosProfesionales.filter(p =>
       (!this.usuariosFiltroEstado || String(p.estado || 'activo').toLowerCase() === this.usuariosFiltroEstado) &&
-      (this.coincideBusqueda(p.nombre) || this.coincideBusqueda(p.rut))
+      coincideBusqueda(this.usuariosBusqueda, p.nombre, p.rut)
     );
   }
 
@@ -156,7 +152,7 @@ export class AdminConfiguracionComponent {
     return this.usuariosAdministradores.filter(a =>
       (!this.usuariosFiltroEstado || (this.usuariosFiltroEstado === 'activo') === (a.activo !== false)) &&
       (!this.usuariosFiltroRol || a.rol === this.usuariosFiltroRol) &&
-      (this.coincideBusqueda(a.nombre) || this.coincideBusqueda(a.rut) || this.coincideBusqueda(a.correo))
+      coincideBusqueda(this.usuariosBusqueda, a.nombre, a.rut, a.correo)
     );
   }
 

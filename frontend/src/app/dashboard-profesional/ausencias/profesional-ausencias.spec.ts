@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../config';
 import { fechaCentro } from '../../shared/tiempo-centro';
-import { Ausencia, TipoDisponible } from './ausencias.utils';
+import { Ausencia, TipoDisponible } from '../../shared/ausencias/ausencias.utils';
 import { ProfesionalAusenciasComponent } from './profesional-ausencias';
 
 const API = environment.apiUrl;

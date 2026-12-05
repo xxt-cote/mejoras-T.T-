@@ -1,3 +1,4 @@
+import { coincideBusqueda } from '../../shared/text-normalization';
 import { Component, OnInit, ChangeDetectorRef, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -147,17 +148,11 @@ export class AdminAdministradoresComponent implements OnInit {
   }
 
   get administradoresFiltrados(): AdministradorOut[] {
-    const texto = this.filtroTexto.trim().toLowerCase();
     return this.administradores.filter(a => {
       if (this.filtroRol && a.rol !== this.filtroRol) return false;
       if (this.filtroEstado === 'activo' && !a.activo) return false;
       if (this.filtroEstado === 'inactivo' && a.activo) return false;
-      if (texto) {
-        const enCorreo = a.correo?.toLowerCase().includes(texto);
-        const enNombre = a.nombre?.toLowerCase().includes(texto);
-        if (!enCorreo && !enNombre) return false;
-      }
-      return true;
+      return coincideBusqueda(this.filtroTexto, a.nombre, a.correo);
     });
   }
 

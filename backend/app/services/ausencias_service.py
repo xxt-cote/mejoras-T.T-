@@ -27,6 +27,11 @@ TIPO_FALTA = "falta"
 TIPOS_VALIDOS = TIPOS_LEGALES | {TIPO_LICENCIA, TIPO_FALTA}
 ESTADOS_ACTIVOS = ("pendiente", "aprobada")
 
+# Una ausencia no abarca más de un año. Sin este tope, un rango de 2026 a 9999 se recorría día por día
+# (casi 2 s de CPU) y terminaba en OverflowError → 500: un vector de abuso para cualquier cuenta.
+MAX_DIAS_RANGO = 366
+ANIO_MINIMO, ANIO_MAXIMO = 2000, 2100
+
 AVISO_SIN_REGIMEN = (
     "El régimen laboral de la persona no está definido: no se validaron los límites "
     "legales. Confirma el derecho y el saldo con la Unidad de Personas antes de resolver."
@@ -77,13 +82,18 @@ def usado_en_el_anio(db: Session, usuario_id: int, tipo: str, anio: int, excluir
     return float(sum(s.dias for s in q.all()))
 
 
-def hay_solapamiento(db: Session, usuario_id: int, desde: date, hasta: date) -> bool:
-    return db.query(SolicitudAusencia.id).filter(
+def solapadas(db: Session, usuario_id: int, desde: date, hasta: date) -> list[SolicitudAusencia]:
+    """Ausencias pendientes o aprobadas de la persona que se cruzan con [desde, hasta]."""
+    return db.query(SolicitudAusencia).filter(
         SolicitudAusencia.usuario_id == usuario_id,
         SolicitudAusencia.estado.in_(ESTADOS_ACTIVOS),
         SolicitudAusencia.desde <= hasta,
         SolicitudAusencia.hasta >= desde,
-    ).first() is not None
+    ).all()
+
+
+def hay_solapamiento(db: Session, usuario_id: int, desde: date, hasta: date) -> bool:
+    return bool(solapadas(db, usuario_id, desde, hasta))
 
 
 def evaluar(
@@ -99,6 +109,14 @@ def evaluar(
     if hasta < desde:
         return {"valida": False, "dias": 0.0,
                 "errores": ["La fecha de término no puede ser anterior a la de inicio."],
+                "advertencias": [], "regimen": None}
+    if not (ANIO_MINIMO <= desde.year <= ANIO_MAXIMO and ANIO_MINIMO <= hasta.year <= ANIO_MAXIMO):
+        return {"valida": False, "dias": 0.0,
+                "errores": [f"Las fechas deben estar entre los años {ANIO_MINIMO} y {ANIO_MAXIMO}."],
+                "advertencias": [], "regimen": None}
+    if (hasta - desde).days + 1 > MAX_DIAS_RANGO:
+        return {"valida": False, "dias": 0.0,
+                "errores": [f"Una ausencia no puede abarcar más de {MAX_DIAS_RANGO} días. Divídela en períodos."],
                 "advertencias": [], "regimen": None}
 
     ficha = ficha_de(db, usuario_id)

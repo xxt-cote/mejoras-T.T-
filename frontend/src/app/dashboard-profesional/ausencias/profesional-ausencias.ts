@@ -9,7 +9,7 @@ import {
   Ausencia, ETIQUETA_ESTADO, ETIQUETA_FASE, MIN_FOLIO_LICENCIA, MIN_MOTIVO_ANULACION,
   TIPO_LICENCIA, TIPO_PERMISO_ADMINISTRATIVO, TipoDisponible, errorLegible, faseAusencia,
   puedeAnular, puedeRetirar, rangoTexto, requiereAdministradorParaAnular
-} from './ausencias.utils';
+} from '../../shared/ausencias/ausencias.utils';
 
 const API = environment.apiUrl;
 

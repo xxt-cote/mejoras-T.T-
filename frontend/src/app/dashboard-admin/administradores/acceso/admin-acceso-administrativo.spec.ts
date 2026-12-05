@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -295,5 +296,45 @@ describe('AdminAccesoAdministrativoComponent (SA-12B)', () => {
       permisos: [],
       alcance: { tipo: 'institucional', especialidades: [] }
     });
+  });
+
+  // ── Etiquetas legibles de los permisos que el superadmin puede otorgar ──
+  const OTORGABLES = [
+    'usuarios.ver', 'usuarios.gestionar', 'profesionales.ver', 'profesionales.gestionar',
+    'agenda.ver', 'agenda.gestionar', 'agenda.sobrecupo', 'ausencias.resolver', 'reportes.ver'
+  ] as const;
+
+  it('cada permiso otorgable tiene una etiqueta legible, distinta de su clave técnica', () => {
+    for (const p of OTORGABLES) {
+      const etiqueta = component.permisoVisual(p);
+      expect(etiqueta, p).not.toBe(p);
+      expect(etiqueta.trim().length, p).toBeGreaterThan(3);
+      expect(etiqueta, p).not.toContain('.');
+    }
+  });
+
+  it('solo los permisos de más efecto llevan una aclaración', () => {
+    expect(component.permisoDescripcion('ausencias.resolver')).toContain('vacaciones');
+    expect(component.permisoDescripcion('agenda.sobrecupo')).toContain('sobrecupo');
+    expect(component.permisoDescripcion('agenda.ver')).toBeNull();
+    expect(component.permisoDescripcion('inventado' as any)).toBeNull();
+  });
+
+  it('la pantalla muestra el permiso de ausencias con su etiqueta y aclaración, nunca con la clave técnica', () => {
+    const catalogo = JSON.parse(JSON.stringify(CATALOGO));
+    catalogo.perfiles[0].permisos_permitidos.push('agenda.sobrecupo', 'ausencias.resolver');
+    iniciar();
+    httpMock.expectOne(r => r.url.includes(URL_CATALOGO) && r.method === 'GET').flush(catalogo);
+    flushAccesoSinConfigurar();
+    component.form.perfil = 'administrador_general';
+    component.cambiarPerfil();
+    fixture.componentRef.injector.get(ChangeDetectorRef).detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    expect(texto).toContain('Resolver ausencias del personal');
+    expect(texto).toContain('Aprueba o rechaza vacaciones y permisos del personal de su alcance');
+    expect(texto).toContain('Autorizar sobrecupos');
+    expect(texto).not.toContain('ausencias.resolver');
+    expect(texto).not.toContain('agenda.sobrecupo');
   });
 });

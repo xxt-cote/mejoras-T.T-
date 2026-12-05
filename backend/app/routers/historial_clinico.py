@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
 
+from app.busqueda import filtro_texto
 from app.database import get_db
 from app.models.profesional import Profesional
 from app.models.usuario import Usuario
@@ -608,13 +609,12 @@ def listar_pacientes_atendidos(
         return []
 
     query_est = db.query(Usuario).filter(Usuario.id.in_(estudiantes_ids))
-    if busqueda:
-        like = f"%{busqueda}%"
-        query_est = query_est.filter(
-            (Usuario.nombre.ilike(like)) | (Usuario.rut.ilike(like))
-        )
-    if carrera:
-        query_est = query_est.filter(Usuario.carrera.ilike(f"%{carrera}%"))
+    condicion_busqueda = filtro_texto([Usuario.nombre], busqueda, columnas_rut=[Usuario.rut])
+    if condicion_busqueda is not None:
+        query_est = query_est.filter(condicion_busqueda)
+    condicion_carrera = filtro_texto([Usuario.carrera], carrera)
+    if condicion_carrera is not None:
+        query_est = query_est.filter(condicion_carrera)
     estudiantes = query_est.all()
 
     fichas = db.query(HistorialPaciente).filter(
