@@ -32,6 +32,7 @@ from app.rbac.permissions import Permission
 from app.rbac.roles import Role, normalizar_rol
 from app.services import ausencias_agenda_service as agenda_svc
 from app.services import ausencias_service as svc
+from app.services import avisos_ausencias_service as avisos_svc
 from app.services.correo_cola import despachar_pendientes
 from app.services.ausencias_reglas import Regimen, tipos_para, CATALOGO
 from app.tiempo import ahora_local
@@ -162,10 +163,14 @@ def _nombre(db: Session, usuario_id: Optional[int]) -> Optional[str]:
     return u.nombre if u else None
 
 
-def _salida(db: Session, s: SolicitudAusencia, *, con_solicitante: bool = False) -> dict:
-    nombre_tipo = CATALOGO[svc.TipoAusencia(s.tipo)].nombre if s.tipo in svc.TIPOS_LEGALES else (
+def _nombre_tipo(s: SolicitudAusencia) -> str:
+    return CATALOGO[svc.TipoAusencia(s.tipo)].nombre if s.tipo in svc.TIPOS_LEGALES else (
         "Licencia médica" if s.tipo == svc.TIPO_LICENCIA else "Falta"
     )
+
+
+def _salida(db: Session, s: SolicitudAusencia, *, con_solicitante: bool = False) -> dict:
+    nombre_tipo = _nombre_tipo(s)
     out = {
         "id": s.id, "tipo": s.tipo, "tipo_nombre": nombre_tipo,
         "desde": s.desde.isoformat(), "hasta": s.hasta.isoformat(), "dias": s.dias,
@@ -208,6 +213,7 @@ def tipos_disponibles(
 @router.post("", status_code=201)
 def solicitar(
     datos: SolicitudIn,
+    fondo: BackgroundTasks,
     current_user: dict = Depends(require_effective_permission(Permission.AUSENCIAS_SOLICITAR_PROPIAS)),
     db: Session = Depends(get_db),
 ):
@@ -252,7 +258,9 @@ def solicitar(
     db.add(s)
     db.flush()
     _auditar(db, current_user, "ausencia.licencia_registrar" if es_licencia else "ausencia.solicitar", s)
+    ids_correo = avisos_svc.avisar_solicitud_nueva(db, s, _nombre_tipo(s))
     db.commit()
+    _despachar(fondo, db, ids_correo)
     db.refresh(s)
     out = _salida(db, s)
     if es_licencia:
@@ -293,6 +301,7 @@ def retirar(
 def anular(
     solicitud_id: int,
     datos: MotivoIn,
+    fondo: BackgroundTasks,
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -316,7 +325,9 @@ def anular(
     s.anulado_en = _ahora()
     s.motivo_anulacion = datos.motivo
     _auditar(db, current_user, "ausencia.anular", s)
+    ids_correo = avisos_svc.avisar_anulacion(db, s, _nombre_tipo(s), current_user["id"])
     db.commit()
+    _despachar(fondo, db, ids_correo)
     return _salida(db, s)
 
 

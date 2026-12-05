@@ -2964,7 +2964,7 @@ diagnóstico**; los avisos al estudiante nunca nombran el tipo de ausencia.
 | Correo por Gmail | Límite diario y envío secuencial: un cierre con muchos destinatarios puede quedar a medias | Correo institucional de UTEM; revisar el panel «Correos» tras cada cierre; los fallos quedan con su error |
 | Correos en segundo plano dentro del mismo proceso | Si el proceso se reinicia, los pendientes quedan sin enviar (estado `enviado=falso` y sin error) | Proceso de reenvío de pendientes (pendiente de construir) |
 | Régimen laboral sin definir | No se validan límites legales: depende de quien resuelve | Cargar el régimen de cada persona con Personas; aviso visible en cada solicitud |
-| Calendario de feriados vacío | Los días hábiles se cuentan mal (p. ej. 1 de enero) | Cargar los feriados 2026 y 2027 antes de usar; el sistema ya advierte |
+| Calendario de feriados vacío | Los días hábiles se cuentan mal (p. ej. 1 de enero) | Resuelto: el arranque carga los feriados 2026 y 2027 (solo en años sin ningún feriado); desde 2028 se cargan por la API |
 | Medio día bloquea el día completo en la agenda | No se guarda en qué mitad del día cae | Aceptado por seguridad (no agendar si podría estar ausente); mejorar guardando la jornada |
 | Catálogos desalineados entre frontend y backend | Ya ocurrió dos veces (FE-A1) | La prueba de paridad falla en el backend si se desalinean |
 | Falsos rojos en el CI por el reloj | Hay pruebas que dependen del día y la hora de Chile (ver 11.4) | Inyectar un reloj en esas pruebas |
@@ -2988,7 +2988,7 @@ reloj en esas pruebas en lugar de usar `date.today()` o la fecha del sistema.
 Orden propuesto (cada ítem con su prueba):
 
 1. ~~Pantalla del administrador de ausencias~~ **Hecha** (lista, aprobar con decisión sobre las citas afectadas, rechazar, anular, confirmar licencias, faltas y cierre del centro por rango). Falta probarla con datos reales y con un navegador.
-2. **Avisos a la administración**: solicitud nueva y anulación de una ausencia aprobada (hoy no se avisa).
+2. ~~Avisos a la administración~~ **Hechos** (solicitud nueva, licencia registrada y anulación de una ausencia aprobada: notificación en pantalla y correo en cola, solo a quien puede resolver esa solicitud y sin incluir el motivo). Falta definir un correo institucional de envío y probar el SMTP real.
 3. **Tipo «Otro» y adjuntos**: el profesional elige un tipo o «Otro», y puede subir documentos de RR.HH. (PDF, JPG o PNG, hasta 5 MB, validados por su contenido, cifrados AES-GCM con clave fuera de la base, descarga auditada, sin borrado).
 4. **Solicitud frente a aviso de derecho**: los derechos que el empleador no puede negar (fallecimiento, nacimiento, matrimonio, examen preventivo) se resuelven con «Recibido»/«Observado», no con aprobar/rechazar.
 5. **PDF formal** con folio, QR y vigencia, modelado en el ejemplo del jefe de proyecto y en el aviso de la SUSESO. Nombre propuesto: «Formulario de solicitud/aviso y constancia de recepción»; no se llama «Resolución» ni declara firma electrónica avanzada.
