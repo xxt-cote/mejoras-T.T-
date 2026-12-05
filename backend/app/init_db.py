@@ -8,6 +8,7 @@ from app.models.usuario import Usuario
 from app.models.profesional import Profesional
 from app.models.bloque_horario_semanal import BloqueHorarioSemanal
 from app.security import hash_password
+from app.services.feriados_chile import cargar_feriados_al_arrancar
 
 
 class SeedConfigError(RuntimeError):
@@ -52,6 +53,7 @@ def init_db():
     # ── A. INICIALIZACIÓN DE ESQUEMA ─────────────────────────────
     # Esto se ejecuta siempre, sin importar si el seed demo está habilitado.
     upgrade_schema(engine)
+    cargar_feriados_al_arrancar(SessionLocal)  # calendario legal; idempotente
 
     # ── B. SEED DE DATOS DEMO (opt-in explícito) ─────────────────
     if not _seed_demo_habilitado():

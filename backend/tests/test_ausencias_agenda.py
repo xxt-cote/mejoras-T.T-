@@ -107,6 +107,14 @@ def _pedir(client, ids, desde=LUNES, hasta=MARTES, **extra):
     return r.json()["id"]
 
 
+def _descartar_avisos_de_la_solicitud(db, enviados=None):
+    """Pedir una ausencia ya avisa a la administración; estas pruebas miran solo los correos de la aprobación."""
+    db.query(CorreoLog).delete()
+    db.commit()
+    if enviados is not None:
+        enviados.clear()
+
+
 def _slot(db, ids, fecha=LUNES, hora="09:00"):
     return evaluar_disponibilidad_slot(db, profesional_id=ids["prof_id"], fecha=fecha.isoformat(), hora=hora)
 
@@ -164,6 +172,7 @@ def test_aprobar_con_citas_pendientes_exige_decidir_y_no_cambia_nada(ctx):
     db, client, ids, enviados = ctx
     cita = _cita(db, ids, LUNES)
     sid = _pedir(client, ids)
+    _descartar_avisos_de_la_solicitud(db, enviados)
     r = client.post(f"/ausencias/{sid}/aprobar", headers=h(ids, "admin", "admin"), json={})
     assert r.status_code == 409
     detalle = r.json()["detail"]
@@ -177,6 +186,7 @@ def test_aprobar_y_cancelar_avisa_al_estudiante_sin_revelar_el_tipo(ctx):
     db, client, ids, enviados = ctx
     cita = _cita(db, ids, LUNES)
     sid = _pedir(client, ids, motivo="Vacaciones familiares")
+    _descartar_avisos_de_la_solicitud(db, enviados)
     r = client.post(f"/ausencias/{sid}/aprobar", headers=h(ids, "admin", "admin"), json={"citas_afectadas": "cancelar"})
     assert r.status_code == 200 and r.json()["citas_canceladas"] == 1
     db.expire_all()
@@ -194,6 +204,7 @@ def test_aprobar_y_mantener_deja_las_citas_y_la_agenda_bloqueada(ctx):
     db, client, ids, enviados = ctx
     cita = _cita(db, ids, LUNES)
     sid = _pedir(client, ids)
+    _descartar_avisos_de_la_solicitud(db, enviados)
     r = client.post(f"/ausencias/{sid}/aprobar", headers=h(ids, "admin", "admin"), json={"citas_afectadas": "mantener"})
     assert r.status_code == 200 and r.json()["citas_pendientes_sin_cancelar"] == 1
     db.expire_all()
@@ -221,6 +232,7 @@ def test_un_fallo_de_smtp_no_revierte_la_aprobacion(ctx, monkeypatch):
     monkeypatch.setattr(correos, "_enviar_smtp", lambda d, a, c: (False, "SMTP caído"))
     cita = _cita(db, ids, LUNES)
     sid = _pedir(client, ids)
+    _descartar_avisos_de_la_solicitud(db)
     r = client.post(f"/ausencias/{sid}/aprobar", headers=h(ids, "admin", "admin"), json={"citas_afectadas": "cancelar"})
     assert r.status_code == 200
     db.expire_all()
