@@ -403,9 +403,19 @@ def completar_cita(
     # cita.estado/medicamento/observaciones_atencion antes de superar el
     # chequeo de capability.
     _exigir_permiso_y_ownership_propio(current_user, prof_id, db, Permission.ATENCIONES_REGISTRAR)
-    cita = db.query(Cita).filter(Cita.id == cita_id, Cita.profesional_id == prof_id).first()
+    # FOR UPDATE: dos envíos simultáneos de la misma atención se serializan y el segundo ve la cita ya
+    # completada (409) en vez de sobrescribir lo registrado por el primero (SQLite, solo pruebas, lo omite).
+    cita = db.query(Cita).filter(Cita.id == cita_id, Cita.profesional_id == prof_id).with_for_update().first()
     if not cita:
         raise HTTPException(status_code=404, detail="Cita no encontrada")
+    prof_doc = db.query(Profesional).filter(Profesional.id == prof_id).first()
+    # Un profesional en licencia, con inasistencia u otro estado no activo no registra atenciones. Una fila
+    # antigua sin estado se trata como activa (mismo criterio que la agenda).
+    if prof_doc is not None and prof_doc.estado and prof_doc.estado != "activo":
+        raise HTTPException(
+            status_code=403,
+            detail="Tu estado actual no permite registrar atenciones. Consulta con la administración del centro.",
+        )
     if cita.fecha > ahora_local().date().isoformat():
         raise HTTPException(status_code=400, detail="No puedes completar una cita que todavía no ocurre")
 
@@ -423,6 +433,31 @@ def completar_cita(
     observaciones_atencion = body.observaciones_atencion.strip() if body.observaciones_atencion else None
     observaciones_atencion = observaciones_atencion or None
 
+    # La ficha clínica ya registrada no se modifica. Solo una cita PENDIENTE se completa. Una cita ya
+    # completada puede recibir de nuevo la petición únicamente para emitir un documento de reemplazo
+    # (flujo previsto tras anular uno): en ese caso no se toca el estado, el medicamento ni las
+    # observaciones guardados, y no se acepta un valor distinto para ellos. Cancelada, con inasistencia o
+    # en cualquier otro estado: nunca.
+    reemision = cita.estado == "completada"
+    if cita.estado != "pendiente" and not reemision:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Esta cita está «{cita.estado}»: no se puede completar ni modificar su registro.",
+        )
+    if reemision:
+        if not (body.receta or body.justificativo):
+            raise HTTPException(
+                status_code=409,
+                detail="Esta cita ya fue completada: solo puede volver a enviarse para emitir un documento de reemplazo.",
+            )
+        if (medicamento and medicamento != (cita.medicamento or None)) or (
+            observaciones_atencion and observaciones_atencion != (cita.observaciones_atencion or None)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="El registro de la atención ya guardado no se modifica. Envía solo el documento de reemplazo.",
+            )
+
     if medicamento is not None:
         prof = db.query(Profesional).filter(Profesional.id == prof_id).first()
         especialidad = prof.especialidad if prof else None
@@ -436,16 +471,16 @@ def completar_cita(
     # Documentos opcionales (receta / justificativo): mismas reglas fail-closed
     # que el medicamento suministrado — capacidad de la especialidad y que no
     # exista ya uno vigente para esta atención. Todo se valida ANTES de mutar.
-    prof_doc = db.query(Profesional).filter(Profesional.id == prof_id).first()
     documentos_svc.validar_emision(db, prof_doc, body.receta, body.justificativo, cita.id)
 
-    cita.estado                 = "completada"
-    cita.medicamento            = medicamento
-    cita.observaciones_atencion = observaciones_atencion
     est = db.query(Usuario).filter(Usuario.id == cita.estudiante_id).first()
-    registrar_evento_auditoria(db, current_user, "Profesional completó cita",
-                                entidad="cita", entidad_id=cita_id,
-                                detalle=f"Estudiante: {est.nombre if est else '—'} — {cita.fecha} {cita.hora}")
+    if not reemision:
+        cita.estado                 = "completada"
+        cita.medicamento            = medicamento
+        cita.observaciones_atencion = observaciones_atencion
+        registrar_evento_auditoria(db, current_user, "Profesional completó cita",
+                                    entidad="cita", entidad_id=cita_id,
+                                    detalle=f"Estudiante: {est.nombre if est else '—'} — {cita.fecha} {cita.hora}")
 
     emitidos = documentos_svc.emitir_documentos(db, cita, prof_doc, est, body.receta, body.justificativo)
     for doc in emitidos:

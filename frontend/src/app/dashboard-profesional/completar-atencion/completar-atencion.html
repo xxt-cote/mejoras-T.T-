@@ -45,13 +45,13 @@
 
             <div class="ca-campo" *ngIf="puedeMedicamento">
               <label for="ca-med-sum">Medicamento suministrado <span class="ca-opc">(opcional)</span></label>
-              <input id="ca-med-sum" type="text" [(ngModel)]="medicamento" placeholder="Ej: Ibuprofeno 400 mg administrado en consulta" />
+              <input id="ca-med-sum" type="text" maxlength="500" [(ngModel)]="medicamento" placeholder="Ej: Ibuprofeno 400 mg administrado en consulta" />
               <small>Es el que se entregó durante la atención; no es una receta.</small>
             </div>
 
             <div class="ca-campo">
               <label for="ca-obs">Observaciones de la atención <span class="ca-opc">(opcional)</span></label>
-              <textarea id="ca-obs" rows="4" [(ngModel)]="observaciones" placeholder="Notas clínicas, indicaciones, seguimiento..."></textarea>
+              <textarea id="ca-obs" rows="4" maxlength="5000" [(ngModel)]="observaciones" placeholder="Notas clínicas, indicaciones, seguimiento..."></textarea>
             </div>
           </section>
 

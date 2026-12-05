@@ -153,6 +153,8 @@
 .profile-option.selected { border-color: #5E857D; background: #EDF6F3; }
 .profile-option input,
 .permission-option input { accent-color: #5E857D; }
+.permission-text { display: flex; flex-direction: column; gap: 2px; }
+.permission-text small { font-size: 11px; font-weight: 400; opacity: .75; line-height: 1.35; }
 .profile-option > .material-symbols-outlined { color: #5E857D; }
 .profile-option > div { display: flex; flex-direction: column; gap: 3px; }
 .profile-option strong { font-size: 13px; }

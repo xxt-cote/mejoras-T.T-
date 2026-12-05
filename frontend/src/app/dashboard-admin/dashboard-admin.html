@@ -59,6 +59,14 @@
         </svg>
         Reportes
       </button>
+      <button class="nav-item" *ngIf="puedeAccederSeccion('ausencias')" [class.active]="seccionActiva==='ausencias'" [attr.aria-current]="(seccionActiva==='ausencias') ? 'page' : null" (click)="navegarA('ausencias')">
+        <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+        Ausencias
+      </button>
+      <button class="nav-item" *ngIf="puedeAccederSeccion('cierres')" [class.active]="seccionActiva==='cierres'" [attr.aria-current]="(seccionActiva==='cierres') ? 'page' : null" (click)="navegarA('cierres')">
+        <span class="material-symbols-outlined" aria-hidden="true">lock_clock</span>
+        Cierres del centro
+      </button>
       <button class="nav-item" *ngIf="puedeAccederSeccion('configuracion')" [class.active]="seccionActiva==='configuracion'" [attr.aria-current]="(seccionActiva==='configuracion') ? 'page' : null" (click)="navegarA('configuracion')">
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
@@ -386,6 +394,10 @@
         *ngIf="seccionActiva==='administradores' && puedeAccederSeccion('administradores')"
         (sesionAdministrativaActualizada)="onSesionAdministrativaActualizada()"
       ></app-admin-administradores>
+
+      <!-- ══ AUSENCIAS DEL PERSONAL y CIERRES DEL CENTRO — cada hijo es dueño de su HTTP ══ -->
+      <app-admin-ausencias *ngIf="seccionActiva==='ausencias' && puedeAccederSeccion('ausencias')"></app-admin-ausencias>
+      <app-admin-cierres-centro *ngIf="seccionActiva==='cierres' && puedeAccederSeccion('cierres')"></app-admin-cierres-centro>
 
       <!-- ══ HISTORIAL ══ -->
       <app-admin-historial

@@ -54,6 +54,13 @@ ESPACIOS = " \t\n\r\f\v\u00a0"
 _TABLA_ACENTOS = str.maketrans(ORIGEN, DESTINO)
 _RE_ESPACIOS = re.compile(f"[{re.escape(ESPACIOS)}]+")
 _RE_SEPARADORES_RUT = re.compile(r"[.\- ]")
+# Caracteres de control (salvo los espacios en blanco, que ya se colapsan) y de ancho cero. Un byte
+# nulo en un literal hace que PostgreSQL responda 500; se quitan del TÉRMINO que escribe el usuario.
+_RE_CONTROL = re.compile("[\x00-\x08\x0e-\x1f\x7f\u200b-\u200d\u2060\ufeff]")
+
+
+def _sin_controles(valor: object) -> str:
+    return _RE_CONTROL.sub("", "" if valor is None else str(valor))
 
 
 # ── Normalización en Python (referencia y términos de búsqueda) ──
@@ -74,7 +81,7 @@ def normalizar_rut(valor: object) -> str:
 
 def tokens_busqueda(texto: object) -> list[str]:
     """Palabras normalizadas de la consulta (sin vacíos)."""
-    return [t for t in normalizar_busqueda(texto).split(" ") if t]
+    return [t for t in normalizar_busqueda(_sin_controles(texto)).split(" ") if t]
 
 
 def _escapar_like(texto: str) -> str:
@@ -183,7 +190,7 @@ def igual_normalizado(columna, valor: object) -> ColumnElement | None:
     reciben un valor completo, p. ej. especialidad. None si el valor está
     vacío (no filtra).
     """
-    objetivo = normalizar_busqueda(valor)
+    objetivo = normalizar_busqueda(_sin_controles(valor))
     if not objetivo:
         return None
     return normaliza_texto(columna) == objetivo

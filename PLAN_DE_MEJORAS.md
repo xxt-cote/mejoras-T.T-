@@ -3,7 +3,8 @@
 > Documento para el equipo. Resume qué se revisó, qué ya se corrigió, qué se
 > elimina y por qué, y qué falta antes de usar SESAES con usuarios reales.
 > **Documento central de mantenimiento y entrega.** Conserva las guías y el historial;
-> no debe eliminarse al cerrar los pendientes. Actualizado: 19 de noviembre de 2026.
+> no debe eliminarse al cerrar los pendientes. Actualizado: 30 de noviembre de 2026
+> (ver la sección 11: ausencias del personal, filtros, riesgos en producción y pendientes).
 
 Origen de la revisión: lectura completa del repositorio, ejecución de los
 tests, y los informes de **PageSpeed Insights** (escritorio y celular) y
@@ -2904,3 +2905,112 @@ Estas referencias no sustituyen una evaluación jurídica del prestador, transfe
 5. Plan de incidentes, notificaciones exigibles, soporte, continuidad, restauración, borrado/rectificación y evaluación de proveedores aprobados.
 6. Revisión de logs, QR/verificación pública y exportaciones para minimizar identificación; no publicar un folio como si fuera un dato sin sensibilidad.
 7. Separación de desarrollo/pruebas/producción, secretos fuera del código, análisis de dependencias, pruebas de autorización y validación técnica y jurídica previa al lanzamiento.
+
+---
+
+<a id="ronda-30-11-2026"></a>
+## 11. Ausencias del personal, filtros y permisos — 30-11-2026
+
+Esta sección registra el trabajo de la ronda de ausencias. No reemplaza las guías de la sección 10.
+Todo lo marcado «verificado» se comprobó ejecutando pruebas o código; lo marcado «por lectura» solo se leyó.
+
+### 11.1 Estado del módulo de ausencias
+
+| Pieza | Estado | Dónde |
+| ----- | ------ | ----- |
+| Motor de reglas legales (feriado, permisos, fallecimiento, nacimiento, matrimonio, examen preventivo) | Hecho, 44 pruebas | `backend/app/services/ausencias_reglas.py` |
+| Solicitudes: pedir, retirar, aprobar, rechazar, anular, licencia médica, falta, ficha laboral, feriados | Hecho (backend) | `routers/ausencias.py`, revisión Alembic `b4c6d8e0f123` |
+| Bloqueo de agenda por ausencia aprobada y decisión sobre citas afectadas | Hecho | `services/agenda_disponibilidad_service.py`, `ausencias_agenda_service.py` |
+| Cola de correos en segundo plano (2 intentos) | Hecho | `services/correo_cola.py` |
+| Cierre del centro por rango, motivo público/interno, reapertura | Hecho (backend) | `routers/cierres_centro.py`, revisión `c5d7e9f1a234` |
+| Pantalla «Mis ausencias» del profesional | Hecho | `dashboard-profesional/ausencias/` |
+| Pantalla del administrador (resolver, citas afectadas, faltas) y de cierres del centro por rango | Hecho | `dashboard-admin/ausencias/` y `dashboard-admin/cierres/` |
+| PDF de resolución con folio, QR y vigencia; validación pública | **Pendiente** | Bloque 3c |
+| Adjuntos de documentos (RR.HH.) cifrados, tipo «Otro» y aviso de derecho | **Pendiente, decidido** | Ver 11.5 |
+
+Decisiones tomadas: el régimen laboral no se asume (queda «sin definir» y no se validan límites legales);
+resuelve el superadmin o un admin con `ausencias.resolver` dentro de su alcance; nadie resuelve lo propio;
+nada se borra (se retira o se anula con motivo); la licencia solo registra folio y fechas, **sin motivo ni
+diagnóstico**; los avisos al estudiante nunca nombran el tipo de ausencia.
+
+### 11.2 Hallazgos corregidos en esta ronda
+
+| # | Hallazgo | Impacto | Corrección | Prueba |
+| - | -------- | ------- | ---------- | ------ |
+| 1 | El catálogo de permisos del frontend no conocía `ausencias.resolver` | El menú del superadmin se reducía a Inicio y Mi perfil (mismo incidente FE-A1) | Catálogo del frontend actualizado | `ausencias-permisos-contrato.spec.ts` y `test_contrato_permisos_frontend.py` (paridad entre ambos catálogos) |
+| 2 | Pantalla «Permisos delegados» sin etiqueta para `agenda.sobrecupo` ni `ausencias.resolver` | Se mostraba la clave técnica | Etiquetas y aclaración | Guardia cruzada: todo permiso otorgable debe tener etiqueta |
+| 3 | `descargarPdf` del admin usaba `window.open` | Error 401: el PDF de una cita no se descargaba | Descarga autenticada con Blob | `dashboard-admin-descarga-pdf-cita.spec.ts` |
+| 4 | Cierre de un día guardaba la fecha cruda | `2026-12-1` quedaba registrado sin cancelar citas ni avisar | Fecha normalizada; inválida responde 400 | `test_cierres_centro.py` |
+| 5 | Un rango de ausencia de 2026 a 9999 | ~2 s de CPU y error 500 (`OverflowError`): abuso desde cualquier cuenta | Tope de 366 días y años entre 2000 y 2100 | `test_ausencias_extremos.py` |
+| 6 | Se podía registrar una falta a un estudiante | Dato sin sentido en el historial | Solo personal | `test_ausencias_extremos.py` |
+| 7 | Una licencia se rechazaba si coincidía con unas vacaciones | Un profesional enfermo no podía registrarla | Se registra y se avisa el conflicto a quien resuelve | `test_ausencias_extremos.py` |
+| 8 | Dos resolutores simultáneos podían aprobar la misma solicitud | Citas canceladas y correos duplicados | `SELECT … FOR UPDATE` y bloqueo por persona en altas | Por lectura del SQL emitido (la concurrencia real exige PostgreSQL) |
+| 9 | Búsquedas de estudiantes con `ilike` directo en 4 endpoints | `nunez` no encontraba «Núñez»; el RUT debía escribirse con el formato guardado; `%` y `_` actuaban como comodines; un byte nulo daba 500 en PostgreSQL | Todas usan `app.busqueda.filtro_texto`; se limpian caracteres de control | `test_busqueda_estudiantes_filtros.py` (145 casos) |
+| 10 | Tres filtros del frontend comparaban con `toLowerCase().includes()` y la búsqueda no entendía RUT con otro formato | Mismas fallas en Configuración, Administradores y búsqueda global | `coincideBusqueda` compartida con RUT | `filtros-busqueda-admin.spec.ts`, `text-normalization.spec.ts` |
+| 11 | La búsqueda global podía mostrar resultados de una consulta anterior | Respuesta lenta pisaba a la última | Se cancela la consulta previa | `filtros-busqueda-admin.spec.ts` |
+| 12 | «Historial Clínico» y «Mis ausencias» aparecían dos veces seguidas | Interfaz repetida | Se quitó el título interno | `titulos-no-repetidos.spec.ts` vigila los tres dashboards |
+| 13 | La capacidad de recetar se decidía buscando fragmentos EN CUALQUIER PARTE del texto de la especialidad | «Paramédico», «Higienista Dental», «Asistente Dental», «Secretaría Dental», «Administrativo Médico», «Estudiante en práctica – Medicina» y «Medicina Alternativa» recibían receta y medicamento (riesgo legal) | La regla mira la primera palabra con significado y descarta cargos de apoyo, en formación o de medicina no regulada; lo que no calza no recibe nada (fail-closed) | `test_capacidades_especialidad_estricta.py` (97 casos) |
+| 14 | Un ADMIN con `profesionales.gestionar` podía crear un profesional con «Medicina General» o cambiarle la especialidad | Otorgaba o quitaba la capacidad de recetar sin pasar por el superadmin | Asignar o quitar una especialidad que prescribe es solo del superadmin; el intento deja auditoría con resultado «denegado»; entre especialidades con la misma capacidad el ADMIN sí puede cambiar | Mismo archivo |
+| 15 | `completar_cita` no revisaba el estado de la cita | Se podía «completar» de nuevo una cita completada, cancelada o con inasistencia, y la reemisión de un documento **borraba** el medicamento y las observaciones guardados | Solo se completa una cita pendiente; una completada solo acepta la reemisión de un documento y conserva el registro original | `test_completar_cita_integridad.py` |
+| 16 | `completar_cita` no revisaba el estado del profesional | Un profesional en licencia o con inasistencia seguía registrando atenciones | Solo profesionales activos (una fila antigua sin estado se trata como activa) | Mismo archivo |
+| 17 | Medicamento suministrado y observaciones sin tope de tamaño | Un cuerpo de varios MB se guardaba entero en la ficha | Topes de 500 y 5000 caracteres, y `maxlength` en el formulario; una guardia compara ambos | Mismo archivo |
+
+### 11.3 Qué podría fallar en producción y cómo prevenirlo
+
+| Riesgo | Por qué | Prevención |
+| ------ | ------- | ---------- |
+| Migraciones solo probadas en SQLite | Las revisiones usan `batch_alter_table`; en PostgreSQL ejecutan ALTER directos y no se han corrido | Probar `alembic upgrade head` y `downgrade` en PostgreSQL de pruebas antes de desplegar; sumar PostgreSQL al CI |
+| Concurrencia no probada | Los bloqueos de fila existen, pero SQLite no los ejerce | Prueba con dos conexiones sobre PostgreSQL antes de producción |
+| Correo por Gmail | Límite diario y envío secuencial: un cierre con muchos destinatarios puede quedar a medias | Correo institucional de UTEM; revisar el panel «Correos» tras cada cierre; los fallos quedan con su error |
+| Correos en segundo plano dentro del mismo proceso | Si el proceso se reinicia, los pendientes quedan sin enviar (estado `enviado=falso` y sin error) | Proceso de reenvío de pendientes (pendiente de construir) |
+| Régimen laboral sin definir | No se validan límites legales: depende de quien resuelve | Cargar el régimen de cada persona con Personas; aviso visible en cada solicitud |
+| Calendario de feriados vacío | Los días hábiles se cuentan mal (p. ej. 1 de enero) | Cargar los feriados 2026 y 2027 antes de usar; el sistema ya advierte |
+| Medio día bloquea el día completo en la agenda | No se guarda en qué mitad del día cae | Aceptado por seguridad (no agendar si podría estar ausente); mejorar guardando la jornada |
+| Catálogos desalineados entre frontend y backend | Ya ocurrió dos veces (FE-A1) | La prueba de paridad falla en el backend si se desalinean |
+| Falsos rojos en el CI por el reloj | Hay pruebas que dependen del día y la hora de Chile (ver 11.4) | Inyectar un reloj en esas pruebas |
+| Dependencias nuevas sin instalar | Los adjuntos requerirán `python-multipart` y `cryptography` | Fijar versiones en `requirements.txt` y reconstruir la imagen |
+| Alcance de la política de datos | Un certificado médico es dato de salud; la Ley 21.719 podría regir desde el 1-12-2026 | Cifrado de adjuntos, acceso auditado y política de retención antes de guardar certificados |
+
+### 11.4 Pruebas que dependen del reloj (previas a esta ronda)
+
+Tres pruebas existentes fallan según el día y la hora en que se corran: en el backend
+`test_a4_2_conflictos.py::test_evaluar_disponibilidad_slot_lee_el_reloj_una_sola_vez` (domingo por la noche en Chile) y
+`test_a3_concurrencia.py::test_crear_cita_guarda_fecha_canonica_aunque_llegue_sin_ceros` (lunes a las 21:51), y en el
+frontend `dashboard-admin.spec.ts` (`generarSemanaActual conserva diaSeleccionado…`, en fin de semana). Todas pasan en horario
+de día de semana. Se comprobó que **fallan también
+sin ninguno de los cambios de esta ronda**, un domingo por la noche en hora de Chile (lunes en UTC). En el
+backend se observaron además fallas intermitentes en `test_firma_profesional.py` solo durante la suite
+completa. Efecto: el CI puede ponerse en rojo sin que haya un error real. Corrección pendiente: inyectar el
+reloj en esas pruebas en lugar de usar `date.today()` o la fecha del sistema.
+
+### 11.5 Lo que falta para terminar
+
+Orden propuesto (cada ítem con su prueba):
+
+1. ~~Pantalla del administrador de ausencias~~ **Hecha** (lista, aprobar con decisión sobre las citas afectadas, rechazar, anular, confirmar licencias, faltas y cierre del centro por rango). Falta probarla con datos reales y con un navegador.
+2. **Avisos a la administración**: solicitud nueva y anulación de una ausencia aprobada (hoy no se avisa).
+3. **Tipo «Otro» y adjuntos**: el profesional elige un tipo o «Otro», y puede subir documentos de RR.HH. (PDF, JPG o PNG, hasta 5 MB, validados por su contenido, cifrados AES-GCM con clave fuera de la base, descarga auditada, sin borrado).
+4. **Solicitud frente a aviso de derecho**: los derechos que el empleador no puede negar (fallecimiento, nacimiento, matrimonio, examen preventivo) se resuelven con «Recibido»/«Observado», no con aprobar/rechazar.
+5. **PDF formal** con folio, QR y vigencia, modelado en el ejemplo del jefe de proyecto y en el aviso de la SUSESO. Nombre propuesto: «Formulario de solicitud/aviso y constancia de recepción»; no se llama «Resolución» ni declara firma electrónica avanzada.
+6. **Permisos clínicos** (avanzado: ver hallazgos 13 a 16). Siguen pendientes: catálogo de especialidades por identificador en vez de texto libre, permiso `capacidades.gestionar` separado, excepciones por persona con vigencia y anulación administrativa de un documento.
+7. **Vigencia elegida por el profesional** en justificativo, licencia y receta, y número de registro profesional en la receta.
+8. **Quitar la firma manuscrita** sobre el `main` actual, con revisión de Alembic que elimine la tabla.
+9. **Seguridad pendiente de la auditoría**: invalidar sesiones al cambiar la contraseña, tiempo constante en el login, validar `JWT_SECRET_KEY`, cabeceras en nginx, dependencias con vulnerabilidades, CI con PostgreSQL.
+10. **Retención de datos**: proceso de purga con modo de prueba y registro; plazos propuestos de 5 años (documentación laboral, licencias) y 15 años (ficha clínica), a confirmar con la Unidad de Personas y el área jurídica.
+11. **Reloj en las pruebas** (ver 11.4) y **feriados 2026–2027 cargados**.
+
+### 11.6 Supuestos que debe confirmar UTEM
+
+- Régimen laboral de cada grupo (planta, contrata, honorarios, Código del Trabajo).
+- Si UTEM exige firma electrónica avanzada o la resolución oficial de Personas: una resolución de un órgano público puede ser instrumento público (Ley 19.799, art. 4). Con firma electrónica simple el documento tiene menos fuerza probatoria.
+- Formularios institucionales vigentes de feriado, permiso administrativo y licencias.
+- Plazos de conservación y quién autoriza la eliminación.
+- El modelo de la SUSESO usado como ejemplo corresponde a una extensión transitoria del permiso postnatal parental de 2022; su vigencia en 2026 debe confirmarse.
+
+Nada de lo anterior es asesoría jurídica.
+
+### 11.7 Cómo verificar esta ronda
+
+- Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
+- Frontend: `npx ng test --watch=false` en `frontend`.
+- Migraciones: `python -m alembic current` debe mostrar la revisión `c5d7e9f1a234`.

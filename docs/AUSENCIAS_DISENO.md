@@ -1,7 +1,7 @@
 # Vacaciones, permisos y cargos del personal — diseño
 
 Estado: **bloques 1, 2, 3a y 3b implementados** (motor legal, solicitudes, bloqueo de agenda y cierre por rango).
-Faltan el PDF de resolución con QR y las pantallas del administrador (secciones 8 a 11).
+Faltan el PDF de resolución con QR y los avisos a la administración (secciones 8 a 12).
 
 Este documento no es asesoría jurídica. Las reglas están en
 `backend/app/services/ausencias_reglas.py`, citan su base legal y deben ser
@@ -208,8 +208,29 @@ Nueva sección en el dashboard del profesional (`dashboard-profesional/ausencias
 - **Retirar y anular:** con confirmación y advertencia visible; anular exige un motivo. Los
   botones respetan la regla del backend (solo antes de que comience); si ya comenzó, la
   pantalla remite a quien administra el centro.
-- **Pendiente:** no hay aún pantalla para quien resuelve (aprobar, rechazar, decidir sobre las
-  citas afectadas) ni para el cierre del centro por rango; hoy se usan por API. Tampoco se avisa
-  a la administración cuando alguien anula una ausencia aprobada.
+- **Pendiente:** no se avisa a la administración cuando alguien anula una ausencia aprobada ni
+  cuando entra una solicitud nueva (ver sección 12 para las pantallas de quien resuelve).
 - **Corrección relacionada:** `descargarPdf` del admin usaba `window.open` y respondía 401; ahora
   descarga con el Bearer, como las demás exportaciones.
+
+## 12. Frontend: pantallas de quien resuelve
+
+Dos secciones nuevas en el panel de administración (`dashboard-admin/ausencias/` y `dashboard-admin/cierres/`).
+
+- **Ausencias** (visible con `ausencias.resolver`, es decir, superadmin o un admin al que se le otorgó):
+  lista de solicitudes con filtro por estado (pendientes por defecto), con persona, especialidad, tipo,
+  fechas, días y las advertencias del sistema (por ejemplo, régimen laboral sin definir).
+  - **Aprobar con citas pendientes:** el servidor detiene la aprobación y se muestran las citas.
+    Quien resuelve elige **cancelar** (cada estudiante recibe un aviso sin el motivo de la ausencia) o
+    **mantener** (las reubica a mano; la agenda queda bloqueada de todos modos).
+  - **Rechazar y anular:** piden un motivo de al menos 5 caracteres; anular advierte que no se deshace.
+  - **Licencias:** se confirman desde la lista. Las ausencias aprobadas permiten ver y cancelar las
+    citas afectadas.
+  - **Faltas:** formulario para registrarlas al personal; si hay citas pendientes en esas fechas se avisa.
+- **Cierres del centro** (visible con `agenda.gestionar`; el backend además exige alcance
+  institucional y responde 403 con un mensaje claro): formulario con tipo, rango, motivo para
+  estudiantes y personal (viaja por correo) y nota interna (nunca se envía). Antes de cerrar pide
+  confirmar, indicando que se cancelan las citas y se envían correos. Reabrir también pide
+  confirmación y advierte que las citas canceladas no se restauran.
+- Cada pantalla es dueña de su HTTP y el panel solo decide si se muestra (permiso). Las reglas puras
+  (límites, días hábiles, decisión de citas) están en `ausencias-admin.utils.ts` y se prueban aparte.

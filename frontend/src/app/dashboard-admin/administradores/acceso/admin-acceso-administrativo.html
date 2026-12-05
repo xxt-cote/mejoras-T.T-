@@ -86,7 +86,10 @@
                   (change)="cambiarPermiso(permiso, $any($event.target).checked)"
                   [disabled]="guardando"
                 />
-                <span>{{ permisoVisual(permiso) }}</span>
+                <span class="permission-text">
+                  <span>{{ permisoVisual(permiso) }}</span>
+                  <small *ngIf="permisoDescripcion(permiso) as descripcion">{{ descripcion }}</small>
+                </span>
               </label>
             </div>
           </section>

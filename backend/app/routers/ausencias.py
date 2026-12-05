@@ -116,11 +116,27 @@ def _puede_resolver(db: Session, actor: dict, solicitante_id: int) -> bool:
     )
 
 
-def _cargar(db: Session, solicitud_id: int) -> SolicitudAusencia:
-    s = db.get(SolicitudAusencia, solicitud_id)
+def _consulta_solicitud(db: Session, solicitud_id: int, bloquear: bool):
+    q = db.query(SolicitudAusencia).filter(SolicitudAusencia.id == solicitud_id)
+    if bloquear:
+        # SELECT … FOR UPDATE: dos resolutores que actúan a la vez sobre la misma solicitud se
+        # serializan (el segundo espera y ve el estado ya cambiado → 409, no una segunda aprobación con
+        # citas canceladas y correos duplicados). populate_existing evita leer un estado viejo en memoria.
+        # En SQLite (solo pruebas) FOR UPDATE se omite.
+        q = q.with_for_update().populate_existing()
+    return q
+
+
+def _cargar(db: Session, solicitud_id: int, bloquear: bool = False) -> SolicitudAusencia:
+    s = _consulta_solicitud(db, solicitud_id, bloquear).first()
     if s is None:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
     return s
+
+
+def _bloquear_persona(db: Session, usuario_id: int) -> None:
+    """Serializa las altas de ausencias de una misma persona (evita dos solicitudes simultáneas que se solapen)."""
+    db.query(Usuario).filter(Usuario.id == usuario_id).with_for_update().first()
 
 
 def _exigir_resolutor(db: Session, actor: dict, s: SolicitudAusencia) -> None:
@@ -208,10 +224,23 @@ def solicitar(
                      medio_dia=datos.medio_dia, fecha_del_hecho=datos.fecha_del_hecho)
     if not ev["valida"]:
         raise HTTPException(status_code=422, detail={"errores": ev["errores"], "advertencias": ev["advertencias"]})
-    if svc.hay_solapamiento(db, current_user["id"], datos.desde, datos.hasta):
+    _bloquear_persona(db, current_user["id"])
+    es_licencia = datos.tipo == svc.TIPO_LICENCIA
+    cruzadas = svc.solapadas(db, current_user["id"], datos.desde, datos.hasta)
+    if es_licencia:
+        # La licencia la autoriza el sistema de salud y no se puede «rechazar» por coincidir con otra
+        # ausencia (enfermarse durante unas vacaciones es justo el caso): se registra y se avisa a quien
+        # resuelve para que reprograme lo que corresponda. Solo otra licencia en las mismas fechas es un duplicado.
+        if any(c.tipo == svc.TIPO_LICENCIA for c in cruzadas):
+            raise HTTPException(status_code=409, detail="Ya registraste una licencia médica en esas fechas.")
+        if cruzadas:
+            ev["advertencias"].append(
+                "La licencia se solapa con otra ausencia ya solicitada o aprobada en esas fechas "
+                f"({len(cruzadas)}). Quien resuelve deberá reprogramarla."
+            )
+    elif cruzadas:
         raise HTTPException(status_code=409, detail="Ya tienes una ausencia pendiente o aprobada en esas fechas.")
 
-    es_licencia = datos.tipo == svc.TIPO_LICENCIA
     s = SolicitudAusencia(
         usuario_id=current_user["id"], tipo=datos.tipo, desde=datos.desde, hasta=datos.hasta,
         dias=ev["dias"], medio_dia=datos.medio_dia, fecha_del_hecho=datos.fecha_del_hecho,
@@ -249,7 +278,7 @@ def retirar(
     current_user: dict = Depends(require_effective_permission(Permission.AUSENCIAS_SOLICITAR_PROPIAS)),
     db: Session = Depends(get_db),
 ):
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     if s.usuario_id != current_user["id"]:
         raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
     if s.estado != "pendiente":
@@ -268,7 +297,7 @@ def anular(
     db: Session = Depends(get_db),
 ):
     """Anula una ausencia aprobada. El dueño solo antes de que comience; quien resuelve, siempre."""
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     es_dueno = s.usuario_id == current_user["id"]
     if es_dueno:
         if not tiene_permiso_efectivo(db, current_user, Permission.AUSENCIAS_SOLICITAR_PROPIAS):
@@ -322,7 +351,7 @@ def aprobar(
     current_user: dict = Depends(require_effective_permission(Permission.AUSENCIAS_RESOLVER)),
     db: Session = Depends(get_db),
 ):
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     _exigir_resolutor(db, current_user, s)
     if s.estado != "pendiente":
         raise HTTPException(status_code=409, detail="Solo se puede resolver una solicitud pendiente.")
@@ -369,7 +398,7 @@ def cancelar_citas(
     db: Session = Depends(get_db),
 ):
     """Cancela las citas pendientes dentro de una ausencia ya aprobada (licencia, falta o 'mantener')."""
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     _exigir_resolutor(db, current_user, s)
     if s.estado != "aprobada":
         raise HTTPException(status_code=409, detail="Solo aplica a una ausencia aprobada.")
@@ -389,7 +418,7 @@ def rechazar(
     current_user: dict = Depends(require_effective_permission(Permission.AUSENCIAS_RESOLVER)),
     db: Session = Depends(get_db),
 ):
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     _exigir_resolutor(db, current_user, s)
     if s.estado != "pendiente":
         raise HTTPException(status_code=409, detail="Solo se puede resolver una solicitud pendiente.")
@@ -408,7 +437,7 @@ def confirmar_licencia(
     current_user: dict = Depends(require_effective_permission(Permission.AUSENCIAS_RESOLVER)),
     db: Session = Depends(get_db),
 ):
-    s = _cargar(db, solicitud_id)
+    s = _cargar(db, solicitud_id, bloquear=True)
     _exigir_resolutor(db, current_user, s)
     if s.tipo != svc.TIPO_LICENCIA or s.estado != "aprobada":
         raise HTTPException(status_code=409, detail="Solo se confirma una licencia médica vigente.")
@@ -429,13 +458,17 @@ def registrar_falta(
 ):
     if datos.usuario_id == current_user["id"]:
         raise HTTPException(status_code=403, detail="No puedes registrarte una falta a ti mismo.")
-    if _especialidad_de(db, datos.usuario_id) is None and db.get(Usuario, datos.usuario_id) is None:
+    objetivo = db.get(Usuario, datos.usuario_id)
+    if objetivo is None:
         raise HTTPException(status_code=404, detail="Persona no encontrada.")
+    if normalizar_rol(objetivo.rol) is Role.ESTUDIANTE:
+        raise HTTPException(status_code=422, detail="Solo se registran faltas del personal del centro.")
     if not _puede_resolver(db, current_user, datos.usuario_id):
         raise HTTPException(status_code=404, detail="Persona no encontrada.")
     ev = svc.evaluar(db, datos.usuario_id, svc.TIPO_FALTA, datos.desde, datos.hasta, hoy=_hoy())
     if not ev["valida"]:
         raise HTTPException(status_code=422, detail={"errores": ev["errores"], "advertencias": ev["advertencias"]})
+    _bloquear_persona(db, datos.usuario_id)
     if svc.hay_solapamiento(db, datos.usuario_id, datos.desde, datos.hasta):
         raise HTTPException(status_code=409, detail="La persona ya tiene una ausencia pendiente o aprobada en esas fechas.")
     s = SolicitudAusencia(

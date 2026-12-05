@@ -111,7 +111,8 @@ class CompletarCitaBody(BaseModel):
     comportamiento que el `dict.get(...)` anterior); lo que cambia es
     que Pydantic ya no acepta objetos/listas/números como valor —
     solo `str` o `null`. No se definen longitudes máximas de negocio
-    en este checkpoint (fuera de alcance de SA-11.3B).
+    en este checkpoint (fuera de alcance de SA-11.3B). Tope de tamaño agregado después:
+    medicamento 500 y observaciones 5000 caracteres (sin tope, un cuerpo enorme se guardaba entero).
 
     `medicamento` es el medicamento SUMINISTRADO durante la atención
     (no una receta/prescripción/indicación previa — ver
@@ -120,8 +121,8 @@ class CompletarCitaBody(BaseModel):
     ClinicalCapability.REGISTRAR_MEDICAMENTO_SUMINISTRADO (ver
     app/routers/profesionales.py).
     """
-    medicamento:            Optional[str] = None
-    observaciones_atencion: Optional[str] = None
+    medicamento:            Optional[str] = Field(default=None, max_length=500)
+    observaciones_atencion: Optional[str] = Field(default=None, max_length=5000)
     # Documentos clínicos opcionales que se emiten junto con la atención
     # (ver app/services/documento_clinico_service.py). Omitidos o null =
     # no se emite ese documento.

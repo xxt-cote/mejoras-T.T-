@@ -52,6 +52,9 @@ class FakeQuery:
     def limit(self, *a, **k):
         return self
 
+    def with_for_update(self, *a, **k):
+        return self
+
     def first(self):
         return self._results[0] if self._results else None
 
