@@ -137,26 +137,24 @@ def test_postgres_upgrade_equivale_modelos_e_init_y_downgrade(motores_postgres, 
 
 
 def test_revision_seguridad_preserva_datos_y_permite_revertir_solo_sus_tablas():
-    from sqlalchemy.orm import Session
-    from app.models.usuario import Usuario
-
+    # SQL directo: en esa revisión antigua la tabla usuario no tiene las columnas que se agregaron después,
+    # y el modelo actual (ORM) las incluiría en el INSERT y en el SELECT.
     engine = create_engine("sqlite://")
     with engine.begin() as connection:
         command.upgrade(migration_config(connection), "253cae9c234a")
-    with Session(engine) as db:
-        db.add(Usuario(id=901, nombre="Usuario de prueba de migración",
-                       correo="migracion@utem.cl", password="hash-no-utilizable",
-                       rol="estudiante", activo=True))
-        db.commit()
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO usuario (id, nombre, correo, password, rol, activo) "
+            "VALUES (901, 'Usuario de prueba de migración', 'migracion@utem.cl', 'hash-no-utilizable', 'estudiante', 1)"))
 
     upgrade_schema(engine)
     assert {"intento_login", "restablecimiento_password"} <= set(inspect(engine).get_table_names())
-    with Session(engine) as db:
-        assert db.get(Usuario, 901).correo == "migracion@utem.cl"
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT correo FROM usuario WHERE id = 901")).scalar_one() == "migracion@utem.cl"
 
     with engine.begin() as connection:
         command.downgrade(migration_config(connection), "253cae9c234a")
     assert not {"intento_login", "restablecimiento_password"} & set(inspect(engine).get_table_names())
-    with Session(engine) as db:
-        assert db.get(Usuario, 901).activo is True
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT activo FROM usuario WHERE id = 901")).scalar_one() in (1, True)
     engine.dispose()

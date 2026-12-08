@@ -239,73 +239,81 @@ fixture.detectChanges();
     expect(avatar.style.background).toBe('');
   });
 
-  it('"Permisos y ausencias": sin ninguno de los dos permisos, no se muestra nada (ni gestión ni panel básico)', () => {
+  const PERMISOS_ADMIN = {
+    usuario_id: 7, rol: 'admin', activo: true,
+    permisos: [
+      { clave: 'agenda.ver', etiqueta: 'Ver agenda', grupo: 'Administración', origen: 'delegado' },
+      { clave: 'ausencias.resolver', etiqueta: 'Resolver ausencias del personal', grupo: 'Administración', origen: 'delegado' }
+    ],
+    acceso_administrativo: {
+      configurado: true, perfil: 'administrador_especialidad', perfil_etiqueta: 'Administrador de especialidad',
+      alcance: 'especialidades', especialidades: ['Nutrición', 'Kinesiología']
+    },
+    capacidades_clinicas: null
+  };
+
+  function abrirPermisos(tipo: string, datos: any, extra: Record<string, unknown> = {}): string {
     fixture.componentRef.setInput('configTabActiva', 'usuarios');
     fixture.componentRef.setInput('puedeConfigUsuarios', true);
-    fixture.componentRef.setInput('usuarioSeleccionado', { id: 1, nombre: 'Dra. Bárbara García' });
-    fixture.componentRef.setInput('usuarioSeleccionadoTipo', 'profesional');
+    fixture.componentRef.setInput('usuarioSeleccionado', { id: 7, nombre: 'Cuenta de prueba' });
+    fixture.componentRef.setInput('usuarioSeleccionadoTipo', tipo);
     fixture.componentRef.setInput('perfilTabActiva', 'permisos');
-    fixture.componentRef.setInput('puedeGestionarAusenciasProfesional', false);
-    fixture.componentRef.setInput('puedeVerAusenciasBasicoProfesional', false);
+    fixture.componentRef.setInput('perfilPermisos', datos);
+    for (const [k, v] of Object.entries(extra)) fixture.componentRef.setInput(k, v);
     fixture.detectChanges();
+    return fixture.nativeElement.textContent as string;
+  }
 
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('No tienes permiso para ver esta información');
-    expect(texto).not.toContain('Retorno estimado');
-    expect(texto).not.toContain('Licencias médicas');
+  it('«Permisos y accesos» de un administrador: perfil, alcance y permisos delegados por grupo', () => {
+    const texto = abrirPermisos('administrador', PERMISOS_ADMIN);
+    expect(texto).toContain('Administrador de especialidad');
+    expect(texto).toContain('Nutrición, Kinesiología');
+    expect(texto).toContain('Ver agenda');
+    expect(texto).toContain('Resolver ausencias del personal');
+    expect(texto).toContain('Administración');
+    expect(texto).toContain('Estos permisos los asignó el superadministrador');
+    expect(component.gruposPermisos.length).toBe(1);
+    expect(component.gruposPermisos[0].permisos.length).toBe(2);
   });
 
-  it('"Permisos y ausencias" — gestión completa (profesionales.gestionar): 4 categorías, visual, sin datos inventados', () => {
-    fixture.componentRef.setInput('configTabActiva', 'usuarios');
-    fixture.componentRef.setInput('puedeConfigUsuarios', true);
-    fixture.componentRef.setInput('usuarioSeleccionado', { id: 1, nombre: 'Dra. Bárbara García' });
-    fixture.componentRef.setInput('usuarioSeleccionadoTipo', 'profesional');
-    fixture.componentRef.setInput('perfilTabActiva', 'permisos');
-    fixture.componentRef.setInput('puedeGestionarAusenciasProfesional', true);
-    fixture.componentRef.setInput('puedeVerAusenciasBasicoProfesional', false);
-    fixture.detectChanges();
-
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('Licencias médicas');
-    expect(texto).toContain('Permisos administrativos');
-    expect(texto).toContain('Faltas');
-    expect(texto).toContain('Vacaciones');
-    expect(texto).toContain('Sin datos todavía');
-    const botones: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.perfil-ausencia-card .btn-ver-perfil'));
-    expect(botones.length).toBeGreaterThan(0);
-    expect(botones.every(b => b.disabled)).toBe(true);
+  it('un administrador con alcance institucional dice «Toda la institución»', () => {
+    const datos = { ...PERMISOS_ADMIN, acceso_administrativo: { ...PERMISOS_ADMIN.acceso_administrativo, alcance: 'institucional', especialidades: [] } };
+    expect(abrirPermisos('administrador', datos)).toContain('Toda la institución');
   });
 
-  it('"Permisos y ausencias" — panel básico (solo profesionales.ver): estado y retorno estimado, SIN documentos ni suplente', () => {
-    fixture.componentRef.setInput('configTabActiva', 'usuarios');
-    fixture.componentRef.setInput('puedeConfigUsuarios', true);
-    fixture.componentRef.setInput('usuarioSeleccionado', { id: 1, nombre: 'Dra. Bárbara García' });
-    fixture.componentRef.setInput('usuarioSeleccionadoTipo', 'profesional');
-    fixture.componentRef.setInput('perfilTabActiva', 'permisos');
-    fixture.componentRef.setInput('puedeGestionarAusenciasProfesional', false);
-    fixture.componentRef.setInput('puedeVerAusenciasBasicoProfesional', true);
-    fixture.detectChanges();
-
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('Retorno estimado');
-    expect(texto).not.toContain('Licencias médicas');
-    expect(texto).not.toContain('Ver historial');
-    expect(texto).not.toContain('suplente');
+  it('un administrador sin configurar lo dice claro y no inventa permisos', () => {
+    const texto = abrirPermisos('administrador', { rol: 'admin', permisos: [], acceso_administrativo: { configurado: false }, capacidades_clinicas: null });
+    expect(texto).toContain('todavía no tiene perfil de acceso ni permisos asignados');
+    expect(texto).not.toContain('Esta cuenta no tiene permisos');
+    expect(texto).not.toContain('Estos permisos los asignó');
   });
 
-  it('cuando tiene ambos permisos, prevalece la gestión completa (no el panel reducido)', () => {
-    fixture.componentRef.setInput('configTabActiva', 'usuarios');
-    fixture.componentRef.setInput('puedeConfigUsuarios', true);
-    fixture.componentRef.setInput('usuarioSeleccionado', { id: 1, nombre: 'Dra. Bárbara García' });
-    fixture.componentRef.setInput('usuarioSeleccionadoTipo', 'profesional');
-    fixture.componentRef.setInput('perfilTabActiva', 'permisos');
-    fixture.componentRef.setInput('puedeGestionarAusenciasProfesional', true);
-    fixture.componentRef.setInput('puedeVerAusenciasBasicoProfesional', true);
-    fixture.detectChanges();
+  it('un profesional muestra los permisos de su rol y las capacidades clínicas de su especialidad', () => {
+    const texto = abrirPermisos('profesional', {
+      rol: 'profesional', acceso_administrativo: null,
+      permisos: [{ clave: 'atenciones.registrar', etiqueta: 'Registrar atenciones', grupo: 'Atención clínica', origen: 'rol' }],
+      capacidades_clinicas: { especialidad: 'Medicina General', capacidades: [{ valor: 'emitir_receta', nombre: 'Receta médica', descripcion: '' }] }
+    });
+    expect(texto).toContain('Registrar atenciones');
+    expect(texto).toContain('Capacidades clínicas (Medicina General)');
+    expect(texto).toContain('Receta médica');
+    expect(texto).toContain('Son los permisos que trae el rol');
+    expect(texto).not.toContain('Estos permisos los asignó');
+  });
 
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('Licencias médicas');
-    expect(texto).not.toContain('Retorno estimado');
+  it('una especialidad sin capacidades clínicas lo avisa', () => {
+    const texto = abrirPermisos('profesional', {
+      rol: 'profesional', acceso_administrativo: null, permisos: [],
+      capacidades_clinicas: { especialidad: 'Kinesiología', capacidades: [] }
+    });
+    expect(texto).toContain('no tiene capacidades clínicas habilitadas');
+  });
+
+  it('mientras carga muestra «Cargando…» y si falla muestra el motivo, sin permisos', () => {
+    expect(abrirPermisos('estudiante', null, { perfilPermisosCargando: true })).toContain('Cargando…');
+    const texto = abrirPermisos('estudiante', null, { perfilPermisosCargando: false, perfilPermisosError: 'Solo el superadministrador puede ver los permisos de una cuenta.' });
+    expect(texto).toContain('Solo el superadministrador puede ver los permisos');
+    expect(texto).not.toContain('Qué puede hacer');
   });
 
   it('debe mostrar auditoría y emitir filtrado/exportaciones', () => {

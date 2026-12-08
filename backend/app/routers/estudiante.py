@@ -9,7 +9,9 @@ from app.schemas import EstudianteOut, EstudianteUpdate
 from app.security import (
     PASSWORD_POLICY_MESSAGE,
     hash_password,
+    invalidar_sesiones,
     password_cumple_politica,
+    token_de_usuario,
     verify_password,
 )
 from app.routers.correos import simular_envio_correo
@@ -129,6 +131,7 @@ def cambiar_password_estudiante(
         )
 
     usuario.password = hash_password(datos.contrasena_nueva)
+    invalidar_sesiones(usuario)
     usuario.debe_cambiar_password = False
 
     # Aviso de seguridad: nunca se incluye la contraseña en el correo.
@@ -148,7 +151,7 @@ def cambiar_password_estudiante(
     )
 
     db.commit()
-    return {"message": "Contraseña actualizada correctamente."}
+    return {"message": "Contraseña actualizada correctamente.", "access_token": token_de_usuario(usuario)}
 
 
 @router.patch("/{estudiante_id}/primer-acceso")
@@ -182,7 +185,8 @@ def resolver_primer_acceso(
                 detail=PASSWORD_POLICY_MESSAGE,
             )
         usuario.password = hash_password(datos.nueva_password)
+        invalidar_sesiones(usuario)
 
     usuario.debe_cambiar_password = False
     db.commit()
-    return {"message": "Listo, ya puedes usar el sistema con normalidad."}
+    return {"message": "Listo, ya puedes usar el sistema con normalidad.", "access_token": token_de_usuario(usuario)}

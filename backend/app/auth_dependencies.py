@@ -29,7 +29,7 @@ Esto asegura dos cosas para cada request:
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError
+from jwt import PyJWTError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -84,7 +84,7 @@ def get_current_user(
 
     try:
         payload = decode_access_token(credentials.credentials)
-    except JWTError:
+    except PyJWTError:
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada. Inicia sesión nuevamente.")
 
     if "id" not in payload or "rol" not in payload:
@@ -95,6 +95,15 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada. Inicia sesión nuevamente.")
 
     if usuario.activo is False:
+        raise HTTPException(status_code=401, detail="Sesión inválida o expirada. Inicia sesión nuevamente.")
+
+    # Si la contraseña se cambió o restableció después de emitir este token, la sesión ya no vale.
+    # Los tokens anteriores a este control no traen `tv`: equivalen a la versión 0.
+    try:
+        version_token = int(payload.get("tv", 0))
+    except (TypeError, ValueError):
+        version_token = -1
+    if version_token != int(usuario.token_version or 0):
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada. Inicia sesión nuevamente.")
 
     rol_actual = normalizar_rol(usuario.rol)

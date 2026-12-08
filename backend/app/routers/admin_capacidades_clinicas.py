@@ -52,7 +52,7 @@ router = APIRouter(prefix="/admin/capacidades-clinicas", tags=["admin-capacidade
 # alguna pantalla usa la capacidad; las demás existen en el catálogo pero
 # todavía no cambian nada, y la pantalla las muestra como "próximamente"
 # para no dar a entender que hacen algo.
-_CATALOGO = [
+CATALOGO_CAPACIDADES = [
     (ClinicalCapability.REGISTRAR_MEDICAMENTO_SUMINISTRADO, "Medicamento suministrado",
      "Registrar el medicamento entregado durante la atención.", True),
     (ClinicalCapability.EMITIR_RECETA, "Receta médica",
@@ -113,7 +113,7 @@ def listar_capacidades(
     return {
         "catalogo": [
             {"valor": c.value, "nombre": n, "descripcion": d, "activa_en_sistema": activa}
-            for c, n, d, activa in _CATALOGO
+            for c, n, d, activa in CATALOGO_CAPACIDADES
         ],
         "especialidades": _especialidades(db),
     }

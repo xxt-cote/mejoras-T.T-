@@ -80,7 +80,7 @@ def _estudiante(id_=99, nombre="Ana", correo="ana@utem.cl", rol="estudiante"):
         id=id_, rol=rol, nombre=nombre, correo=correo,
         correo_secundario=None, telefono=None, foto_url=None,
         tema_oscuro=False, carrera=None, rut=None,
-        debe_cambiar_password=True, password="hash-vieja",
+        debe_cambiar_password=True, password="hash-vieja", token_version=0,
     )
 
 

@@ -28,8 +28,10 @@ const FORMULARIO_VACIO = (): FormularioCierre => ({ desde: '', hasta: '', tipo: 
   styleUrls: ['./admin-cierres-centro.css']
 })
 export class AdminCierresCentroComponent implements OnInit {
-  readonly tipos = TIPOS_CIERRE;
-  readonly maxDias = MAX_DIAS_CIERRE;
+  // Getters y no campos: leen la constante al usarla. Copiarla al construir el componente dejaba `undefined`
+  // en algunas corridas de la suite completa (el módulo de utilidades aún no estaba inicializado).
+  get tipos() { return TIPOS_CIERRE; }
+  get maxDias() { return MAX_DIAS_CIERRE; }
 
   cierres: CierreCentro[] = [];
   cargando = true;

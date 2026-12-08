@@ -7,6 +7,7 @@ from app.models.usuario import Usuario
 from app.schemas import ConfiguracionCentroOut, ConfiguracionCentroUpdate
 from app.security import (
     verify_password, hash_password, password_cumple_politica, PASSWORD_POLICY_MESSAGE,
+    invalidar_sesiones, token_de_usuario,
 )
 from app.auth_dependencies import get_current_user, verificar_rol
 from app.rbac.permissions import Permission, has_permission
@@ -169,6 +170,8 @@ def cambiar_password_admin(
         raise HTTPException(status_code=400, detail="La nueva contraseña debe ser diferente a la actual.")
 
     usuario.password = hash_password(contrasena_nueva)
+    invalidar_sesiones(usuario)
     db.commit()
 
-    return {"message": "Contraseña actualizada correctamente"}
+    # Las demás sesiones quedan cerradas; esta recibe un token nuevo para no sacar a quien acaba de cambiarla.
+    return {"message": "Contraseña actualizada correctamente", "access_token": token_de_usuario(usuario)}

@@ -12,6 +12,7 @@ import { PhotoCropperComponent } from '../shared/photo-cropper/photo-cropper';
 import { PhotoViewerComponent } from '../shared/photo-viewer/photo-viewer';
 import { obtenerFeriado } from '../shared/feriados-chile';
 import { obtenerDiasInternacionales } from '../shared/dias-internacionales';
+import { guardarTokenRenovado } from '../auth.service';
 import { ToastService } from '../shared/toast/toast.service';
 import { EstudianteHistorialComponent } from './historial/estudiante-historial';
 import { EstudianteCitasProximasComponent } from './citas-proximas/estudiante-citas-proximas';
@@ -149,7 +150,8 @@ get subtituloSeccionEst(): string {
     this.http.patch(`${API}/estudiante/${this.estudianteId}/primer-acceso`, {
       nueva_password: nuevaPassword
     }).subscribe({
-      next: () => {
+      next: (res) => {
+        guardarTokenRenovado(res);
         sessionStorage.setItem('debe_cambiar_password', 'false');
         this.modalPrimerAccesoAbierto = false;
         this.procesandoPrimerAcceso = false;
@@ -1134,7 +1136,8 @@ toggleFaq(faq: any): void {
       contrasena_actual: this.passwordActual,
       contrasena_nueva: this.passwordNueva
     }).subscribe({
-      next: () => {
+      next: (res) => {
+        guardarTokenRenovado(res);
         this.guardandoCambioPassword = false;
         this.cerrarModalCambiarPassword();
         this.mensajeExito = 'Contraseña actualizada correctamente.';

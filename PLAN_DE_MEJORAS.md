@@ -2995,7 +2995,7 @@ Orden propuesto (cada ítem con su prueba):
 6. **Permisos clínicos** (avanzado: ver hallazgos 13 a 16). Siguen pendientes: catálogo de especialidades por identificador en vez de texto libre, permiso `capacidades.gestionar` separado, excepciones por persona con vigencia y anulación administrativa de un documento.
 7. **Vigencia elegida por el profesional** en justificativo, licencia y receta, y número de registro profesional en la receta.
 8. **Quitar la firma manuscrita** sobre el `main` actual, con revisión de Alembic que elimine la tabla.
-9. **Seguridad pendiente de la auditoría**: invalidar sesiones al cambiar la contraseña, tiempo constante en el login, validar `JWT_SECRET_KEY`, cabeceras en nginx, dependencias con vulnerabilidades, CI con PostgreSQL.
+9. ~~Seguridad pendiente de la auditoría~~ **Hecha** (06-12-2026): las sesiones se cierran al cambiar o restablecer la contraseña (contador `token_version` en el token; migración `e7f9a1b2c456`); el login tarda lo mismo con un correo inexistente que con una clave incorrecta; `JWT_SECRET_KEY` rechaza valores cortos, repetitivos o de ejemplo (incluidos los de los `.env.example`); nginx lleva las mismas cabeceras que `vercel.json`; `python-jose` se reemplazó por PyJWT (pip-audit sin hallazgos) y Angular/zod se actualizaron (`npm audit --omit=dev` sin hallazgos); el CI corre la suite contra PostgreSQL 17 y las auditorías ahora bloquean.
 10. **Retención de datos**: proceso de purga con modo de prueba y registro; plazos propuestos de 5 años (documentación laboral, licencias) y 15 años (ficha clínica), a confirmar con la Unidad de Personas y el área jurídica.
 11. **Reloj en las pruebas** (ver 11.4) y **feriados 2026–2027 cargados**.
 
@@ -3013,4 +3013,4 @@ Nada de lo anterior es asesoría jurídica.
 
 - Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
 - Frontend: `npx ng test --watch=false` en `frontend`.
-- Migraciones: `python -m alembic current` debe mostrar la revisión `d6e8f0a1b345`.
+- Migraciones: `python -m alembic current` debe mostrar la revisión `e7f9a1b2c456`.

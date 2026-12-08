@@ -1,5 +1,5 @@
 import { ChangeDetectorRef } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject, throwError } from 'rxjs';
@@ -3074,3 +3074,81 @@ describe('Agendamiento directo: clasificación por disponibilidad', () => {
     expect(c.nuevaCita.sobrecupo).toBe(false);
   });
 });
+
+describe('DashboardAdminComponent — permisos reales de la cuenta seleccionada', () => {
+  const RESPUESTA = { rol: 'profesional', permisos: [{ clave: 'atenciones.registrar', etiqueta: 'Registrar atenciones', grupo: 'Atención clínica', origen: 'rol' }] };
+
+  it('el superadmin carga los permisos al abrir la pestaña, con el id de la cuenta del profesional', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    http.get.mockImplementation((() => of(RESPUESTA)) as any);
+    component.seleccionarUsuarioPerfil({ id: 3, usuario_id: 41, nombre: 'Dra. Prueba' }, 'profesional');
+    http.get.mockClear();
+
+    component.cambiarPerfilTab('permisos');
+
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(String(http.get.mock.calls[0][0])).toMatch(/\/admin\/usuarios\/41\/permisos$/);
+    expect(component.perfilPermisos).toEqual(RESPUESTA);
+    expect(component.perfilPermisosCargando).toBe(false);
+  });
+
+  it('en estudiantes y administradores usa el id de la propia fila', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    http.get.mockImplementation((() => of(RESPUESTA)) as any);
+    component.seleccionarUsuarioPerfil({ id: 9, nombre: 'Admin' }, 'administrador');
+    http.get.mockClear();
+    component.cambiarPerfilTab('permisos');
+    expect(String(http.get.mock.calls[0][0])).toMatch(/\/admin\/usuarios\/9\/permisos$/);
+  });
+
+  it('no vuelve a pedir lo ya cargado al cambiar de pestaña y volver', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    http.get.mockImplementation((() => of(RESPUESTA)) as any);
+    component.seleccionarUsuarioPerfil({ id: 9, nombre: 'Admin' }, 'administrador');
+    http.get.mockClear();
+    component.cambiarPerfilTab('permisos');
+    component.cambiarPerfilTab('general');
+    component.cambiarPerfilTab('permisos');
+    expect(http.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('al elegir a otra persona se descartan los permisos de la anterior', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    http.get.mockImplementation((() => of(RESPUESTA)) as any);
+    component.seleccionarUsuarioPerfil({ id: 9, nombre: 'Admin' }, 'administrador');
+    component.cambiarPerfilTab('permisos');
+    expect(component.perfilPermisos).not.toBeNull();
+    component.seleccionarUsuarioPerfil({ id: 10, nombre: 'Otro' }, 'estudiante');
+    expect(component.perfilPermisos).toBeNull();
+    expect(component.perfilTabActiva).toBe('general');
+  });
+
+  it('sin roles.gestionar no hace ninguna llamada y explica por qué', () => {
+    const { component, http } = crearShellConPermisosYHttp(['usuarios.gestionar']);
+    component.seleccionarUsuarioPerfil({ id: 9, nombre: 'Admin' }, 'administrador');
+    http.get.mockClear();
+    component.cambiarPerfilTab('permisos');
+    expect(http.get).not.toHaveBeenCalled();
+    expect(component.perfilPermisosError).toContain('Solo el superadministrador');
+  });
+
+  it('un profesional sin cuenta de usuario asociada lo avisa sin llamar al servidor', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    component.seleccionarUsuarioPerfil({ id: 3, usuario_id: null, nombre: 'Sin cuenta' }, 'profesional');
+    http.get.mockClear();
+    component.cambiarPerfilTab('permisos');
+    expect(http.get).not.toHaveBeenCalled();
+    expect(component.perfilPermisosError).toContain('no tiene una cuenta');
+  });
+
+  it('si el servidor falla muestra el error y no deja datos a medias', () => {
+    const { component, http } = crearShellConPermisosYHttp(['roles.gestionar']);
+    http.get.mockImplementation((() => throwError(() => new HttpErrorResponse({ status: 500 }))) as any);
+    component.seleccionarUsuarioPerfil({ id: 9, nombre: 'Admin' }, 'administrador');
+    component.cambiarPerfilTab('permisos');
+    expect(component.perfilPermisos).toBeNull();
+    expect(component.perfilPermisosError).toContain('No se pudieron cargar');
+    expect(component.perfilPermisosCargando).toBe(false);
+  });
+});
+

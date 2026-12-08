@@ -208,54 +208,62 @@
             </div>
 
             <div class="perfil-contenido" *ngIf="perfilTabActiva==='permisos'">
-              <h5>Permisos y ausencias</h5>
+              <h5>Permisos y accesos</h5>
+              <p class="perfil-aviso" *ngIf="perfilPermisosCargando">Cargando…</p>
+              <p class="perfil-aviso" *ngIf="perfilPermisosError">{{ perfilPermisosError }}</p>
 
-              <!-- Sin ninguno de los dos permisos: no se muestra nada de esta sección -->
-              <p class="perfil-aviso" *ngIf="usuarioSeleccionadoTipo==='profesional' && !puedeGestionarAusenciasProfesional && !puedeVerAusenciasBasicoProfesional">
-                No tienes permiso para ver esta información.
-              </p>
-
-              <!-- Gestión completa: SUPERADMIN, o ADMIN con profesionales.gestionar asignado -->
-              <ng-container *ngIf="usuarioSeleccionadoTipo==='profesional' && puedeGestionarAusenciasProfesional">
-                <p class="perfil-nota perfil-nota-pendiente">
-                  <span class="material-symbols-outlined">info</span>
-                  Se conectará con el Dashboard Profesional: el profesional solicitará estos ítems
-                  y aquí se podrán aceptar, rechazar o modificar, con registro de auditoría.
-                </p>
-                <div class="perfil-ausencias-grid">
-                  <div class="perfil-ausencia-card" *ngFor="let cat of categoriasAusencia">
-                    <span class="perfil-ausencia-icono"><span class="material-symbols-outlined">{{ cat.icono }}</span></span>
-                    <div>
-                      <strong>{{ cat.etiqueta }}</strong>
-                      <span class="perfil-ausencia-contador">Sin datos todavía</span>
-                    </div>
-                    <button type="button" class="btn-ver-perfil" disabled title="Disponible cuando se habilite el flujo de solicitudes">Ver historial</button>
+              <ng-container *ngIf="perfilPermisos && !perfilPermisosCargando">
+                <div class="perfil-rol">
+                  <span class="perfil-icono-rol"><span class="material-symbols-outlined">verified_user</span></span>
+                  <div>
+                    <span class="perfil-label">Rol asignado</span>
+                    <span class="estado-badge" [ngClass]="usuarioSeleccionadoTipo">{{ etiquetaRolSeleccionado }}</span>
                   </div>
                 </div>
+
+                <ng-container *ngIf="perfilPermisos.acceso_administrativo as acceso">
+                  <div class="perfil-datos-grid perfil-acceso" *ngIf="acceso.configurado && acceso.perfil_etiqueta">
+                    <div><span class="perfil-label">Perfil de acceso</span>{{ acceso.perfil_etiqueta }}</div>
+                    <div>
+                      <span class="perfil-label">Alcance</span>
+                      {{ acceso.alcance === 'institucional' ? 'Toda la institución' : (acceso.especialidades.join(', ') || 'Sin especialidades') }}
+                    </div>
+                  </div>
+                  <p class="perfil-aviso" *ngIf="!acceso.configurado">
+                    Esta cuenta administradora todavía no tiene perfil de acceso ni permisos asignados, así que hoy no puede hacer nada en el sistema.
+                  </p>
+                </ng-container>
+
+                <h5 class="perfil-subtitulo">Qué puede hacer</h5>
+                <p class="perfil-aviso" *ngIf="!perfilPermisos.permisos.length && !(perfilPermisos.acceso_administrativo && !perfilPermisos.acceso_administrativo.configurado)">
+                  Esta cuenta no tiene permisos.
+                </p>
+                <div class="perfil-permisos-grupo" *ngFor="let g of gruposPermisos">
+                  <span class="perfil-label">{{ g.nombre }}</span>
+                  <ul class="perfil-permisos-lista">
+                    <li *ngFor="let p of g.permisos">
+                      <span class="material-symbols-outlined">check_circle</span>{{ p.etiqueta }}
+                    </li>
+                  </ul>
+                </div>
+                <p class="perfil-nota" *ngIf="usuarioSeleccionadoTipo==='administrador' && perfilPermisos.permisos.length">
+                  Estos permisos los asignó el superadministrador. Se cambian con «Configurar permisos y alcance» en la lista de administradores.
+                </p>
+                <p class="perfil-nota" *ngIf="usuarioSeleccionadoTipo!=='administrador'">
+                  Son los permisos que trae el rol; no se asignan cuenta por cuenta.
+                </p>
+
+                <ng-container *ngIf="perfilPermisos.capacidades_clinicas as clinicas">
+                  <h5 class="perfil-subtitulo">Capacidades clínicas{{ clinicas.especialidad ? ' (' + clinicas.especialidad + ')' : '' }}</h5>
+                  <p class="perfil-aviso" *ngIf="!clinicas.capacidades.length">Su especialidad no tiene capacidades clínicas habilitadas.</p>
+                  <ul class="perfil-permisos-lista" *ngIf="clinicas.capacidades.length">
+                    <li *ngFor="let c of clinicas.capacidades">
+                      <span class="material-symbols-outlined">check_circle</span>{{ c.nombre }}
+                    </li>
+                  </ul>
+                  <p class="perfil-nota">Valen para toda la especialidad. Se ajustan en Configuración → Capacidades clínicas.</p>
+                </ng-container>
               </ng-container>
-
-              <!-- Panel reducido: ADMIN con solo profesionales.ver — estado y
-                   retorno estimado, SIN documentos ni nombre del suplente -->
-              <div class="perfil-ausencia-basico" *ngIf="usuarioSeleccionadoTipo==='profesional' && puedeVerAusenciasBasicoProfesional && !puedeGestionarAusenciasProfesional">
-                <div class="perfil-ausencia-basico-fila">
-                  <span class="perfil-label">Estado</span>
-                  <span class="estado-badge activo">Disponible</span>
-                </div>
-                <div class="perfil-ausencia-basico-fila">
-                  <span class="perfil-label">Retorno estimado</span>
-                  <span>—</span>
-                </div>
-                <p class="perfil-nota">Sin datos todavía. No incluye documentos ni la persona que lo suplanta.</p>
-              </div>
-
-              <h5 class="perfil-subtitulo">Rol y permisos</h5>
-              <div class="perfil-rol">
-                <span class="perfil-ausencia-icono"><span class="material-symbols-outlined">verified_user</span></span>
-                <div>
-                  <span class="perfil-label">Rol asignado</span>
-                  <span class="estado-badge" [ngClass]="usuarioSeleccionadoTipo">{{ etiquetaRolSeleccionado }}</span>
-                </div>
-              </div>
             </div>
           </aside>
         </div>

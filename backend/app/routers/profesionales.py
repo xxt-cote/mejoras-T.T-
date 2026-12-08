@@ -8,7 +8,9 @@ from app.database import get_db
 from app.security import (
     PASSWORD_POLICY_MESSAGE,
     hash_password,
+    invalidar_sesiones,
     password_cumple_politica,
+    token_de_usuario,
     verify_password,
 )
 from app.models.cita import Cita
@@ -284,9 +286,10 @@ def cambiar_password(
         )
 
     usuario.password = hash_password(contrasena_nueva)
+    invalidar_sesiones(usuario)
     usuario.debe_cambiar_password = False
     db.commit()
-    return {"message": "Contraseña actualizada correctamente"}
+    return {"message": "Contraseña actualizada correctamente", "access_token": token_de_usuario(usuario)}
 
 
 # ══════════════════════════════════════

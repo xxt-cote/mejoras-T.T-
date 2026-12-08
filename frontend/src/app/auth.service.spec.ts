@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
-import { AuthService } from './auth.service';
+import { AuthService, guardarTokenRenovado } from './auth.service';
 import { isPermission } from './shared/auth/permission.model';
 
 
@@ -431,3 +431,22 @@ describe('AuthService / permission.model — FE-A1: agenda.sobrecupo', () => {
     expect(auth.hasPermission('agenda.sobrecupo')).toBe(true);
   });
 });
+
+describe('guardarTokenRenovado', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('guarda el token nuevo que devuelve el backend al cambiar la contraseña', () => {
+    sessionStorage.setItem('access_token', 'token-viejo');
+    guardarTokenRenovado({ message: 'Contraseña actualizada correctamente', access_token: 'token-nuevo' });
+    expect(sessionStorage.getItem('access_token')).toBe('token-nuevo');
+  });
+
+  it('si la respuesta no trae token, deja el actual como estaba', () => {
+    sessionStorage.setItem('access_token', 'token-actual');
+    for (const respuesta of [null, undefined, {}, { access_token: '' }, { access_token: 123 }, 'texto']) {
+      guardarTokenRenovado(respuesta);
+    }
+    expect(sessionStorage.getItem('access_token')).toBe('token-actual');
+  });
+});
+
