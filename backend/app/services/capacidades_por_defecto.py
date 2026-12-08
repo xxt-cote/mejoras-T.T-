@@ -25,7 +25,10 @@ Cambiar a un profesional hacia o desde una especialidad que prescribe es una
 decisión del superadmin (ver admin.py), porque equivale a otorgar o quitar la
 capacidad de recetar.
 
-Para ajustar quién puede qué, se edita ÚNICAMENTE esta tabla.
+Lo de fábrica es solo el punto de partida: el superadmin puede retirar de una especialidad algo que
+trae (queda registrado como regla inactiva en EspecialidadCapability) o agregarle lo que no trae, desde
+Configuración > Capacidades clínicas. Para cambiar el punto de partida de TODAS las instalaciones, se edita
+la tabla de reglas de este archivo.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ import re
 
 from sqlalchemy.orm import Session
 
+from app.models.especialidad_capability import EspecialidadCapability
 from app.rbac.clinical_capabilities import ClinicalCapability, normalizar_especialidad
 from app.services.clinical_capabilities_service import resolver_capacidades_efectivas
 
@@ -98,6 +102,21 @@ def prescribe(especialidad: str | None) -> bool:
     return bool(capacidades_por_defecto(especialidad) & CAPACIDADES_DE_PRESCRIPCION)
 
 
+def capacidades_retiradas(especialidad: str | None, db: Session) -> frozenset[str]:
+    """De lo que la especialidad trae de fábrica, lo que el superadmin le retiró (regla inactiva)."""
+    clave = normalizar_especialidad(especialidad)
+    de_fabrica = capacidades_por_defecto(clave)
+    if not clave or not de_fabrica:
+        return frozenset()
+    filas = db.query(EspecialidadCapability.capability).filter(
+        EspecialidadCapability.especialidad_normalizada == clave,
+        EspecialidadCapability.activo.is_(False),
+        EspecialidadCapability.capability.in_(de_fabrica),
+    ).all()
+    return frozenset(c for (c,) in filas)
+
+
 def capacidades_efectivas_profesional(especialidad: str | None, db: Session) -> list[str]:
-    """Lo que trae la especialidad de fábrica + las autorizaciones adicionales vigentes."""
-    return sorted(capacidades_por_defecto(especialidad) | set(resolver_capacidades_efectivas(especialidad, db)))
+    """Lo que trae la especialidad de fábrica, menos lo retirado, más las autorizaciones adicionales vigentes."""
+    vigentes_de_fabrica = capacidades_por_defecto(especialidad) - capacidades_retiradas(especialidad, db)
+    return sorted(vigentes_de_fabrica | set(resolver_capacidades_efectivas(especialidad, db)))

@@ -437,10 +437,6 @@
         [guardandoConfig]="guardandoConfig"
         [configCitas]="configCitas"
         [guardandoConfigCitas]="guardandoConfigCitas"
-        [diasCerrados]="diasCerrados"
-        [nuevoDiaCerrado]="nuevoDiaCerrado"
-        [creandoDiaCerrado]="creandoDiaCerrado"
-        [hoyISO]="hoyISO"
         [usuariosDelSistema]="usuariosDelSistema"
         [usuariosSubTab]="usuariosSubTab"
         (usuariosSubTabChange)="usuariosSubTab=$event"
@@ -480,7 +476,6 @@
         [cargandoAuditoria]="cargandoAuditoria"
         [puedeConfigGeneral]="puedeConfigGeneral"
         [puedeConfigCitas]="puedeConfigCitas"
-        [puedeConfigHorarios]="puedeConfigHorarios"
         [puedeConfigUsuarios]="puedeConfigUsuarios"
         [puedeConfigCapacidades]="puedeConfigCapacidades"
         [puedeVerAuditoria]="puedeVerAuditoria"
@@ -488,9 +483,6 @@
         (cancelarEdicionCentro)="cancelarEdicionCentro()"
         (guardarInfoCentro)="guardarInfoCentro()"
         (guardarConfiguracionCitas)="guardarConfiguracionCitas()"
-        (crearDiaCerrado)="crearDiaCerrado()"
-        (verCitasDiaCerrado)="verCitasDiaCerrado($event)"
-        (reabrirDiaCerrado)="reabrirDiaCerrado($event)"
         (cargarAuditoria)="cargarAuditoria()"
         (exportarAuditoriaExcel)="exportarAuditoriaExcel()"
         (exportarAuditoriaPdf)="exportarAuditoriaPdf()"
@@ -609,36 +601,5 @@
     </div>
   </div>
 
-
-  <!-- MODAL: CITAS CANCELADAS POR UN DÍA CERRADO -->
-  <div class="modal-overlay" *ngIf="modalCitasDiaCerradoAbierto" (click)="modalCitasDiaCerradoAbierto = false">
-    <div class="modal" (click)="$event.stopPropagation()" style="max-width: 560px;">
-      <div class="modal-header">
-        <h3>Citas canceladas — {{ diaCerradoSeleccionado?.fecha }}</h3>
-        <button class="modal-cerrar" (click)="modalCitasDiaCerradoAbierto = false"><span class="material-symbols-outlined">close</span></button>
-      </div>
-      <p class="modal-desc">
-        Estas son las citas que se cancelaron automáticamente al cerrar este día.
-        Si un estudiante llama para reagendar, aquí tienes su información y la del profesional.
-      </p>
-      <div *ngIf="cargandoCitasDiaCerrado" class="tabla-vacia">Cargando...</div>
-      <table class="admin-tabla" *ngIf="!cargandoCitasDiaCerrado && citasDiaCerradoSeleccionado.length > 0">
-        <thead>
-          <tr><th>Hora</th><th>Estudiante</th><th>RUT</th><th>Profesional</th></tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let c of citasDiaCerradoSeleccionado">
-            <td>{{ c.hora }}</td>
-            <td>{{ c.estudiante }}<br><small class="texto-gris">{{ c.correo }}</small></td>
-            <td>{{ c.rut }}</td>
-            <td>{{ c.profesional }}<br><small class="texto-gris">{{ c.especialidad }}</small></td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="tabla-vacia" *ngIf="!cargandoCitasDiaCerrado && citasDiaCerradoSeleccionado.length === 0">
-        No había citas pendientes ese día.
-      </p>
-    </div>
-  </div>
 
 </div>

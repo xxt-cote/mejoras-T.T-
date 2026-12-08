@@ -304,7 +304,6 @@ toggleSidebarMovil(): void {
       case 'configuracion':
         return (
           this.puedeConfigGeneral ||
-          this.puedeConfigHorarios ||
           this.puedeConfigUsuarios ||
           this.puedeConfigCapacidades ||
           this.puedeVerAuditoria
@@ -333,8 +332,6 @@ toggleSidebarMovil(): void {
       case 'general':
       case 'citas':
         return this.hasPermission('configuracion.gestionar');
-      case 'horarios':
-        return this.hasPermission('agenda.gestionar');
       case 'usuarios':
         return this.hasPermission('usuarios.gestionar');
       case 'capacidades':
@@ -350,7 +347,7 @@ toggleSidebarMovil(): void {
     if (this.puedeAccederTabConfig(this.configTabActiva)) return;
 
     const primeraPermitida: ConfigTab | undefined = (
-      ['general', 'citas', 'horarios', 'usuarios', 'capacidades', 'seguridad'] as ConfigTab[]
+      ['general', 'citas', 'usuarios', 'capacidades', 'seguridad'] as ConfigTab[]
     ).find(tab => this.puedeAccederTabConfig(tab));
 
     if (primeraPermitida) this.configTabActiva = primeraPermitida;
@@ -526,11 +523,12 @@ toggleSidebarMovil(): void {
   this.busquedaGlobal = '';
   this.resultadosBusquedaGlobal = { profesionales: [], estudiantes: [] };
 
+  if (seccion === 'horario') this.cargarDiasCerrados();
+
   if (seccion === 'configuracion') {
     this.asegurarTabConfigPermitida();
     if (this.puedeConfigGeneral) this.cargarConfiguracionCentro();
     if (this.puedeConfigCitas) this.cargarConfiguracionCitas();
-    if (this.puedeConfigHorarios) this.cargarDiasCerrados();
     if (this.puedeVerAuditoria) this.cargarAuditoria();
   }
 
@@ -2855,7 +2853,7 @@ toggleSidebarMovil(): void {
   };
 
   // ══════════════════════════════════════
-  // CONFIGURACIÓN → tabs (General / Citas / Horarios / Usuarios y roles / Seguridad)
+  // CONFIGURACIÓN → tabs (General / Citas / Usuarios y roles / Capacidades clínicas / Seguridad)
   // ══════════════════════════════════════
   configTabActiva: ConfigTab = 'general';
 
@@ -2869,7 +2867,6 @@ toggleSidebarMovil(): void {
 
     if (tab === 'general') this.cargarConfiguracionCentro();
     if (tab === 'citas') this.cargarConfiguracionCitas();
-    if (tab === 'horarios') this.cargarDiasCerrados();
     if (tab === 'usuarios') this.cargarUsuariosYRoles();
     if (tab === 'seguridad') this.cargarAuditoria();
   }
@@ -3266,14 +3263,6 @@ toggleSidebarMovil(): void {
   // DÍAS CERRADOS (centro sin atención)
   // ══════════════════════════════════════
   diasCerrados: any[] = [];
-  nuevoDiaCerrado: { fecha: string; motivo: string } = { fecha: '', motivo: '' };
-  creandoDiaCerrado = false;
-  modalCitasDiaCerradoAbierto = false;
-  diaCerradoSeleccionado: any = null;
-  citasDiaCerradoSeleccionado: any[] = [];
-  cargandoCitasDiaCerrado = false;
-
-  get hoyISO(): string { return fechaCentro(); }
 
   cargarDiasCerrados(): void {
     if (!this.hasPermission('agenda.ver')) {
@@ -3283,62 +3272,6 @@ toggleSidebarMovil(): void {
     this.http.get<any[]>(`${API}/admin/dias-cerrados`).subscribe({
       next: (data) => { this.diasCerrados = data ?? []; this.cdr.detectChanges(); },
       error: () => { this.diasCerrados = []; this.cdr.detectChanges(); }
-    });
-  }
-
-  crearDiaCerrado(): void {
-    if (!this.hasPermission('agenda.gestionar')) return;
-    if (!this.nuevoDiaCerrado.fecha || !this.nuevoDiaCerrado.motivo || this.creandoDiaCerrado) return;
-    this.creandoDiaCerrado = true;
-    this.http.post<any>(`${API}/admin/dias-cerrados`, this.nuevoDiaCerrado).subscribe({
-      next: (res) => {
-        this.creandoDiaCerrado = false;
-        this.nuevoDiaCerrado = { fecha: '', motivo: '' };
-        this.mensajeExito = `Día cerrado correctamente. ${res.citas_canceladas} cita(s) cancelada(s) y notificada(s).`;
-        setTimeout(() => this.mensajeExito = '', 5000);
-        this.cargarDiasCerrados();
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        this.creandoDiaCerrado = false;
-        this.mensajeError = err?.error?.detail || 'No se pudo cerrar el día.';
-        setTimeout(() => this.mensajeError = '', 4000);
-        this.cdr.detectChanges();
-      }
-    });
-  }
-
-  verCitasDiaCerrado(dia: any): void {
-    if (!this.hasPermission('agenda.ver')) return;
-    this.diaCerradoSeleccionado = dia;
-    this.modalCitasDiaCerradoAbierto = true;
-    this.cargandoCitasDiaCerrado = true;
-    this.citasDiaCerradoSeleccionado = [];
-    this.http.get<any[]>(`${API}/admin/dias-cerrados/${dia.id}/citas`).subscribe({
-      next: (data) => {
-        this.citasDiaCerradoSeleccionado = data ?? [];
-        this.cargandoCitasDiaCerrado = false;
-        this.cdr.detectChanges();
-      },
-      error: () => { this.cargandoCitasDiaCerrado = false; this.cdr.detectChanges(); }
-    });
-  }
-
-  reabrirDiaCerrado(dia: any): void {
-    if (!this.hasPermission('agenda.gestionar')) return;
-    if (!confirm(`¿Reabrir el ${dia.fecha}? Las citas que ya se cancelaron NO se restauran automáticamente.`)) return;
-    this.http.delete(`${API}/admin/dias-cerrados/${dia.id}`).subscribe({
-      next: () => {
-        this.mensajeExito = 'Día reabierto correctamente.';
-        setTimeout(() => this.mensajeExito = '', 3000);
-        this.cargarDiasCerrados();
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        this.mensajeError = err?.error?.detail || 'No se pudo reabrir el día.';
-        setTimeout(() => this.mensajeError = '', 3000);
-        this.cdr.detectChanges();
-      }
     });
   }
 

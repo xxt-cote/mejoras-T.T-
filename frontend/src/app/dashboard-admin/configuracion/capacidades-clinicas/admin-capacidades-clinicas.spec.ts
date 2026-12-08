@@ -73,14 +73,26 @@ describe('AdminCapacidadesClinicasComponent', () => {
     expect(f.guardando).toBe(false);
   });
 
-  it('lo que trae la especialidad de fábrica se muestra incluido y no se puede quitar', () => {
-    const { fixture, c } = crear();
+  it('lo de fábrica se muestra incluido y el superadmin puede retirarlo y guardarlo', () => {
+    const { fixture, c, http } = crear();
     const f = c.filas[0];
     expect(c.deFabrica(f, 'emitir_receta')).toBe(true);
-    c.alternar(f, 'emitir_receta');
-    expect(c.marcada(f, 'emitir_receta')).toBe(true);
-    expect(c.modificada(f)).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Incluida por la especialidad');
+    const casilla = (fixture.nativeElement as HTMLElement).querySelector('input[type=checkbox]') as HTMLInputElement;
+    expect(casilla.disabled).toBe(false);      // ya no está bloqueada
+    casilla.click();                           // el clic marca la vista para re-renderizar
+    expect(c.marcada(f, 'emitir_receta')).toBe(false);
+    expect(c.retirada(f, 'emitir_receta')).toBe(true);
+    expect(c.modificada(f)).toBe(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Retirada: la especialidad la traía');
+    c.guardar(f);
+    const req = http.expectOne(`${API}/medicina%20general`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ capacidades: [] });
+    req.flush({ clave: 'medicina general', nombre: 'Medicina General', profesionales: 2, incluidas: ['emitir_receta'], retiradas: ['emitir_receta'], capacidades: [] });
+    expect(c.filas[0].capacidades).toEqual([]);
+    expect(c.modificada(c.filas[0])).toBe(false);
   });
 
   it('avisa si no se pudo cargar', () => {

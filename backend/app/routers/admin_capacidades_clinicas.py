@@ -5,15 +5,16 @@ SESAES — Administración de capacidades clínicas por especialidad.
 Es la contraparte de administración de SA-11.2: define QUÉ documentos y
 registros puede emitir un profesional según su especialidad (receta,
 justificativo, medicamento suministrado...). Quien lo gestiona es quien
-tiene el permiso `configuracion.gestionar` (hoy, SUPERADMIN).
+tiene el permiso `configuracion.gestionar` (hoy, SUPERADMIN). Cada especialidad parte con lo propio de su
+profesión (capacidades_por_defecto.py), y el superadmin puede retirarlo o agregar lo que falte.
 
   GET /admin/capacidades-clinicas            catálogo + especialidades + reglas vigentes
   PUT /admin/capacidades-clinicas/{clave}    reemplaza las capacidades de UNA especialidad
 
 Cada especialidad trae de fábrica lo propio de su profesión (ver
-capacidades_por_defecto.py): un médico no necesita autorización. Esta pantalla
-sirve para las AUTORIZACIONES ADICIONALES y supervisadas (por ejemplo,
-enfermería). Lo que viene de fábrica se muestra como "incluida" y no se edita.
+capacidades_por_defecto.py): un médico no necesita autorización. Todo se puede
+ajustar aquí: se AGREGAN autorizaciones (por ejemplo, enfermería) y se RETIRA lo
+que la especialidad traía (queda como regla inactiva; la fila no se borra).
 
 Reglas (las mismas de SA-11.2, fail-closed):
   - la clave de especialidad es SIEMPRE la normalizada (normalizar_especialidad);
@@ -39,8 +40,11 @@ from app.rbac.clinical_capabilities import (
     normalizar_especialidad,
 )
 from app.rbac.permissions import Permission, has_permission
-from app.services.capacidades_por_defecto import capacidades_efectivas_profesional, capacidades_por_defecto
-from app.services.clinical_capabilities_service import resolver_capacidades_efectivas
+from app.services.capacidades_por_defecto import (
+    capacidades_efectivas_profesional,
+    capacidades_por_defecto,
+    capacidades_retiradas,
+)
 
 router = APIRouter(prefix="/admin/capacidades-clinicas", tags=["admin-capacidades-clinicas"])
 
@@ -93,7 +97,8 @@ def _especialidades(db: Session) -> list[dict]:
             "clave": clave,
             "nombre": visible,
             "profesionales": conteo.get(clave, 0),
-            "incluidas": sorted(capacidades_por_defecto(clave)),     # de fábrica, no editables
+            "incluidas": sorted(capacidades_por_defecto(clave)),     # de fábrica (punto de partida)
+            "retiradas": sorted(capacidades_retiradas(clave, db)),   # de fábrica, pero retiradas por el superadmin
             "capacidades": capacidades_efectivas_profesional(clave, db),
         })
     return salida
@@ -130,11 +135,8 @@ def actualizar_capacidades(
     if desconocidas:
         raise HTTPException(status_code=400, detail=f"Capacidad desconocida: {', '.join(desconocidas)}.")
 
-    # Lo que la especialidad ya trae de fábrica no se guarda como regla: solo
-    # se persisten las autorizaciones adicionales.
     de_fabrica = capacidades_por_defecto(clave)
-    deseadas = deseadas - de_fabrica
-    antes = set(resolver_capacidades_efectivas(clave, db))
+    antes = set(capacidades_efectivas_profesional(clave, db))
     reglas = {
         r.capability: r
         for r in db.query(EspecialidadCapability).filter(EspecialidadCapability.especialidad_normalizada == clave).all()
@@ -144,13 +146,16 @@ def actualizar_capacidades(
         regla = reglas.get(c.value)
         if regla:
             regla.activo = quiere
-        elif quiere:
+        elif quiere and c.value not in de_fabrica:
             db.add(EspecialidadCapability(especialidad_normalizada=clave, capability=c.value, activo=True))
+        elif not quiere and c.value in de_fabrica:
+            # Retira lo que la especialidad traía: la regla inactiva lo deja registrado.
+            db.add(EspecialidadCapability(especialidad_normalizada=clave, capability=c.value, activo=False))
 
     otorgadas = sorted(deseadas - antes)
     retiradas = sorted(antes - deseadas)
     registrar_evento_auditoria(
-        db, current_user, "Administrador cambió autorizaciones clínicas adicionales",
+        db, current_user, "Administrador cambió las capacidades clínicas de una especialidad",
         entidad="especialidad_capability", entidad_id=None,
         detalle=f"{clave}: +[{', '.join(otorgadas)}] -[{', '.join(retiradas)}]",
     )

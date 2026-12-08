@@ -474,7 +474,6 @@ describe('DashboardAdminComponent — SA-10.2B handlers fail-closed', () => {
       urgente: false,
       sobrecupo: false
     };
-    component.nuevoDiaCerrado = { fecha: '2026-09-18', motivo: 'Mantención' };
 
     component.marcarInasistencia({ id: 1, estudiante: 'Ana' });
     component.cancelarCitaAdmin({ id: 2, estudiante: 'Bruno' });
@@ -482,8 +481,6 @@ describe('DashboardAdminComponent — SA-10.2B handlers fail-closed', () => {
     component.crearCitaDesdeHorario();
     component.aprobarSolicitudHorario({ id: 4, profesional_nombre: 'Prof.' });
     component.rechazarSolicitudHorario({ id: 5, profesional_nombre: 'Prof.' });
-    component.crearDiaCerrado();
-    component.reabrirDiaCerrado({ id: 6, fecha: '2026-09-18' });
 
     expect(http.post).not.toHaveBeenCalled();
     expect(http.patch).not.toHaveBeenCalled();
@@ -691,10 +688,6 @@ describe('DashboardAdminComponent — SA-10.2D matriz read-only vs gestionar', (
       urgente: false,
       sobrecupo: false
     };
-    component.nuevoDiaCerrado = {
-      fecha: '2026-09-23',
-      motivo: 'Read-only'
-    };
 
     component.marcarInasistencia({ id: 1 });
     component.cancelarCitaAdmin({ id: 2 });
@@ -702,8 +695,6 @@ describe('DashboardAdminComponent — SA-10.2D matriz read-only vs gestionar', (
     component.crearCitaDesdeHorario();
     component.aprobarSolicitudHorario({ id: 4 });
     component.rechazarSolicitudHorario({ id: 5 });
-    component.crearDiaCerrado();
-    component.reabrirDiaCerrado({ id: 6, fecha: '2026-09-23' });
 
     expect(http.post).not.toHaveBeenCalled();
     expect(http.patch).not.toHaveBeenCalled();

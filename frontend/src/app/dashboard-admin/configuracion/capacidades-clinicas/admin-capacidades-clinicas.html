@@ -4,9 +4,10 @@
       <h3 class="card-title">Capacidades clínicas por especialidad</h3>
     </div>
     <p class="card-desc">
-      Cada especialidad trae de fábrica lo propio de su profesión: un médico receta y emite justificativos sin
-      pedir permiso. Aquí se otorgan las autorizaciones adicionales que requieren supervisión (por ejemplo,
-      enfermería). Los cambios se aplican la próxima vez que el profesional abra "Completar atención".
+      Cada especialidad parte con lo propio de su profesión (por ejemplo, un médico receta y emite justificativos),
+      pero aquí puedes ajustarlo todo: marca para autorizar (por ejemplo, a enfermería) y desmarca para retirar
+      lo que la especialidad traía. Los cambios afectan a todos los profesionales de esa especialidad y se
+      aplican la próxima vez que abran "Completar atención".
     </p>
 
     <p class="cc-estado" *ngIf="cargando">Cargando…</p>
@@ -33,14 +34,15 @@
           <label>
             <input type="checkbox"
                    [checked]="marcada(f, c.valor)"
-                   [disabled]="!c.activa_en_sistema || f.guardando || deFabrica(f, c.valor)"
+                   [disabled]="!c.activa_en_sistema || f.guardando"
                    (change)="alternar(f, c.valor)" />
             <span class="cc-texto">
               <strong>{{ c.nombre }}</strong>
               <small>{{ c.descripcion }}</small>
             </span>
             <span class="cc-pronto" *ngIf="!c.activa_en_sistema">Próximamente</span>
-            <span class="cc-fabrica" *ngIf="deFabrica(f, c.valor)">Incluida por la especialidad</span>
+            <span class="cc-fabrica" *ngIf="deFabrica(f, c.valor) && !retirada(f, c.valor)">Incluida por la especialidad</span>
+            <span class="cc-fabrica" *ngIf="retirada(f, c.valor)">Retirada: la especialidad la traía</span>
           </label>
         </li>
       </ul>

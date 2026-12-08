@@ -85,34 +85,6 @@ fixture.detectChanges();
     expect(guardarSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('debe mostrar los días cerrados y emitir sus acciones', () => {
-    const verSpy = vi.spyOn(component.verCitasDiaCerrado, 'emit');
-    const reabrirSpy = vi.spyOn(component.reabrirDiaCerrado, 'emit');
-    const crearSpy = vi.spyOn(component.crearDiaCerrado, 'emit');
-
-    const dia = {
-      id: 7,
-      fecha: '2026-09-18',
-      motivo: 'Centro cerrado'
-    };
-
-    fixture.componentRef.setInput('configTabActiva', 'horarios');
-    fixture.componentRef.setInput('diasCerrados', [dia]);
-        fixture.componentRef.setInput('puedeConfigHorarios', true);
-fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('2026-09-18');
-    expect(fixture.nativeElement.textContent).toContain('Centro cerrado');
-
-    component.verCitasDiaCerrado.emit(dia);
-    component.reabrirDiaCerrado.emit(dia);
-    component.crearDiaCerrado.emit();
-
-    expect(verSpy).toHaveBeenCalledWith(dia);
-    expect(reabrirSpy).toHaveBeenCalledWith(dia);
-    expect(crearSpy).toHaveBeenCalledTimes(1);
-  });
-
   it('muestra una sola tabla por pestaña (Estudiantes por defecto, luego Profesionales y Administradores)', () => {
     fixture.componentRef.setInput('configTabActiva', 'usuarios');
     fixture.componentRef.setInput('puedeConfigUsuarios', true);
