@@ -6,7 +6,23 @@ No se asigna una versión de release que todavía no ha sido publicada.
 
 ## Sin publicar — feriados y avisos de ausencias, 05-12-2026
 
+### Seguridad
+
+- Cambiar o restablecer la contraseña cierra las demás sesiones de la cuenta. Cada token lleva un contador (`tv`) que se compara con `usuario.token_version`; las rutas de cambio de contraseña devuelven un token nuevo (`access_token`) y los tres dashboards lo guardan, así que quien la cambia sigue dentro. Los tokens emitidos antes de este cambio siguen valiendo hasta que su dueño cambie la clave. Migración `e7f9a1b2c456`.
+- Login: un correo inexistente hace el mismo trabajo criptográfico que una clave incorrecta, para que el tiempo de respuesta no revele qué cuentas existen. La comparación de claves antiguas en texto plano es de tiempo constante.
+- `JWT_SECRET_KEY` se valida al arrancar: mínimo 32 caracteres, al menos 12 caracteres distintos y sin fragmentos de ejemplo («reemplazar», «cambiar», «changeme», «password»...). Antes los textos de `.env.example` y `.env.docker.example` se aceptaban tal cual.
+- `python-jose` se reemplazó por PyJWT 2.15.1: `pip-audit` reportaba 3 vulnerabilidades sin versión corregida (en `python-jose` y en `ecdsa`, que arrastraba).
+- Frontend: Angular 22.3.2 y `zod` 4.6.7 (por `overrides`); `npm audit --omit=dev` queda sin hallazgos.
+- nginx (docker) declara ahora las mismas cabeceras que `vercel.json`: CSP, `X-Frame-Options: DENY`, `Permissions-Policy`, HSTS y `server_tokens off`. Una prueba exige que ambas listas coincidan.
+- CI: nuevo trabajo con PostgreSQL 17 (migraciones hasta la cabeza y suite completa con `TEST_POSTGRES_URL`); las auditorías de dependencias ahora bloquean el CI.
+
 ### Cambiado
+
+- Configuración → Usuarios y roles → «Permisos y accesos»: ahora muestra los permisos reales de la cuenta (rol, perfil y alcance del administrador, permisos con su grupo y las capacidades clínicas del profesional). Solo el superadmin la ve. Nuevo `GET /admin/usuarios/{id}/permisos`. Se quitó el marcador de ausencias que había en esa pestaña.
+- Los tres dashboards comparten medidas con el de Estudiante: menú de 240 px (260 y 290 px en pantallas grandes), ítems con borde izquierdo en el activo, barra superior y contenedor con el mismo relleno, botones redondos y colores por token. El Profesional pasa a menú deslizable desde 1024 px, como los otros dos.
+- Pruebas: `test_crear_cita_guarda_fecha_canonica_aunque_llegue_sin_ceros` fallaba los días en que la fecha tenía un dígito, porque le faltaba la agenda aprobada que hoy se exige; las specs de Ausencias y Cierres fallaban de forma intermitente en la suite completa por copiar constantes importadas al construir el componente. `scripts/auditar_esquema.py` ya no marca `FLOAT` frente a `DOUBLE PRECISION` como diferencia en PostgreSQL. El FK de `dia_cerrado` queda con el mismo nombre en el modelo y en la migración.
+
+### Cambiado (capacidades y cierres)
 
 - Capacidades clínicas: el superadmin ya puede retirar de una especialidad lo que trae de fábrica (por ejemplo, la receta) además de agregar autorizaciones. Lo retirado queda como regla inactiva, aparece como «Retirada» en la pantalla y deja registro en auditoría. Sin migración.
 - Cierres del centro: se quitó el formulario antiguo de «Días en que el centro no atiende» (un día a la vez) de Configuración, junto con su pestaña «Horarios». Queda solo «Cierres del centro» en el menú, que sirve para un día o un rango. La agenda actualiza sus días cerrados al abrirse.

@@ -9,6 +9,14 @@ from app.database import Base, engine
 import app.models.init  # noqa: F401 — registro del esquema esperado
 
 
+# PostgreSQL devuelve DOUBLE PRECISION al reflejar una columna Float: es el mismo tipo, no una diferencia.
+_TIPOS_EQUIVALENTES = {frozenset({"FLOAT", "DOUBLE PRECISION"})}
+
+
+def _mismo_tipo(esperado: str, observado: str) -> bool:
+    return esperado == observado or frozenset({esperado, observado}) in _TIPOS_EQUIVALENTES
+
+
 def diagnosticar(bind):
     inspector = inspect(bind)
     existentes = set(inspector.get_table_names())
@@ -27,7 +35,7 @@ def diagnosticar(bind):
             esperado = str(columna.type.compile(dialect=bind.dialect))
             observado = str(real['type'].compile(dialect=bind.dialect))
             diferencias = {}
-            if esperado != observado:
+            if not _mismo_tipo(esperado, observado):
                 diferencias['tipo'] = {"esperado": esperado, "actual": observado}
             if columna.nullable != real['nullable']:
                 diferencias['nullable'] = {"esperado": columna.nullable, "actual": real['nullable']}

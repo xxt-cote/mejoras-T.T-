@@ -122,6 +122,7 @@ def estudiante():
         debe_cambiar_password=False,
         correo="estudiante@utem.cl",
         nombre="Estudiante Prueba",
+        token_version=0,
     )
 
 
@@ -350,6 +351,8 @@ def profesional_y_usuario():
         rol="profesional",
         password="hash-vieja",
         debe_cambiar_password=True,
+        token_version=0,
+        correo="prof@utem.cl",
     )
     profesional = SimpleNamespace(
         id=12,

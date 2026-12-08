@@ -21,4 +21,4 @@ class DiaCerrado(Base):
     creado_por     = Column(Integer, ForeignKey("usuario.id"), nullable=True)
     fecha_creacion = Column(DateTime(timezone=True), server_default=func.now())
     # Cierre por rango que originó este día (NULL = cierre de un solo día, flujo anterior).
-    cierre_id      = Column(Integer, ForeignKey("cierre_centro.id"), nullable=True, index=True)
+    cierre_id      = Column(Integer, ForeignKey("cierre_centro.id", name="fk_dia_cerrado_cierre_id"), nullable=True, index=True)

@@ -13,7 +13,7 @@ import { obtenerFeriado } from '../shared/feriados-chile';
 import { ToastService } from '../shared/toast/toast.service';
 import { evaluarPassword, type PasswordChecklist } from '../shared/password-validation';
 import { coincideBusqueda } from '../shared/text-normalization';
-import { AuthService } from '../auth.service';
+import { AuthService, guardarTokenRenovado } from '../auth.service';
 import { inicialesDe } from '../dashboard-admin/citas/admin-citas.utils';
 import { CompletarAtencionComponent, type DocumentoEmitido, type PacienteAtencion } from './completar-atencion/completar-atencion';
 import { DocumentosCitaComponent } from '../shared/documentos-cita/documentos-cita';
@@ -1265,7 +1265,8 @@ limpiarFiltrosAtenciones(): void {
     this.http.patch(`${API}/profesional/${this.profDbId}/cambiar-password`, {
       contrasena_actual: this.configPerfil.contrasena_actual, contrasena_nueva: this.configPerfil.contrasena_nueva
     }).subscribe({
-      next: () => {
+      next: (res) => {
+        guardarTokenRenovado(res);
         this.configPerfil.contrasena_actual = ''; this.configPerfil.contrasena_nueva = ''; this.configPerfil.contrasena_conf = '';
         this.passwordEnEdicion = false;
         this.mensajeExito = 'Contraseña actualizada correctamente.';

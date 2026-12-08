@@ -38,6 +38,15 @@ export interface ContextoAccesoAdministrativo {
   };
 }
 
+/**
+ * Cambiar la contraseña cierra las demás sesiones de la cuenta. El backend entrega un token nuevo para
+ * la sesión que hizo el cambio; si no se guarda, esta también quedaría cerrada en la siguiente petición.
+ */
+export function guardarTokenRenovado(respuesta: unknown): void {
+  const token = (respuesta as { access_token?: unknown } | null)?.access_token;
+  if (typeof token === 'string' && token) sessionStorage.setItem('access_token', token);
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
 

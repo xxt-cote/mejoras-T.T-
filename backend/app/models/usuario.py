@@ -29,3 +29,8 @@ class Usuario(Base):
     # La UI debe
     # mostrar "—" cuando es NULL.
     fecha_creacion = Column(DateTime, server_default=func.now(), nullable=True)
+
+    # Contador de sesiones: cada token lleva el valor vigente al emitirse. Cambiar o restablecer la
+    # contraseña lo incrementa y deja sin efecto los tokens anteriores. Va al final de la tabla para que
+    # el orden de columnas coincida con el de la migración.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")

@@ -102,7 +102,7 @@
 
 .dashboard-prof { display: flex; min-height: 100dvh; background: var(--prof-bg); }
 .main-wrapper-prof { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.main-content-prof { flex: 1; padding: 28px max(32px, calc((100% - 1560px) / 2));
+.main-content-prof { flex: 1; padding: 32px max(40px, calc((100% - 1480px) / 2));
   background: var(--prof-bg);}
 
 /* ══════════════════════════════════════ */
@@ -110,7 +110,7 @@
 /* ══════════════════════════════════════ */
 
 .sidebar-prof {
-  width: 220px;
+  width: 240px;
   background: var(--prof-chrome);
   border-right: 1px solid var(--prof-border);
   display: flex;
@@ -121,24 +121,24 @@
   height: 100dvh;
 }
 
-.sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 18px 16px; border-bottom: 1px solid var(--prof-inset); }
+.sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 18px 16px; border-bottom: 1px solid var(--prof-border); }
 .sidebar-logo img { width: 36px; height: 36px; object-fit: contain; }
-.sidebar-logo-divider { width: 1px; height: 26px; background: var(--prof-border); }
+.sidebar-logo-divider { width: 1px; height: 28px; background: var(--prof-border); }
 .sidebar-logo-text { display: flex; flex-direction: column; }
 .sidebar-logo-title { font-size: 14px; font-weight: 700; color: #0d9488; line-height: 1.2; }
 .sidebar-logo-sub { font-size: 10px; color: var(--prof-text-2); }
 
-.sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; }
+.sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; }
 
-.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: none; background: none; border-radius: 8px; font-size: 13.5px; color: var(--prof-text-2); cursor: pointer; text-align: left; width: 100%; transition: background .15s, color .15s; position: relative; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: none; border-left: 3px solid transparent; background: none; border-radius: 10px; font-size: 14px; color: var(--prof-text-2); cursor: pointer; text-align: left; width: 100%; transition: background .15s, color .15s; position: relative; }
 .nav-item:hover { background: var(--prof-field); color: var(--prof-text-body); }
-.nav-item.active { background: var(--prof-primary-tint); color: var(--prof-accent-text); font-weight: 600; }
+.nav-item.active { background: var(--prof-primary-tint); color: var(--prof-primary); border-left-color: var(--prof-primary); font-weight: 600; }
 
 .menu-label-prof { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--prof-muted); font-weight: 700; padding: 4px 20px 2px; }
 
 .nav-badge { margin-left: auto; background: var(--prof-danger); color: #fff; font-size: 10px; font-weight: 700; border-radius: 20px; padding: 1px 7px; line-height: 1.5; }
 
-.sidebar-footer { padding: 14px 12px; border-top: 1px solid var(--prof-border); display: flex; flex-direction: column; gap: 8px; }
+.sidebar-footer { padding: 16px 14px; border-top: 1px solid var(--prof-border); display: flex; flex-direction: column; gap: 12px; }
 
 /* Pestañas dentro de una sección (ej: Mi Horario) */
 .tabs-prof { display: flex; gap: 4px; border-bottom: 1px solid var(--prof-border); margin-bottom: 18px; }
@@ -174,7 +174,7 @@
 /* 4. TOPBAR                             */
 /* ══════════════════════════════════════ */
 
-.topbar-prof { display: flex; align-items: center; justify-content: space-between; padding: 16px max(32px, calc((100% - 1560px) / 2)); background: var(--prof-chrome); border-bottom: 1px solid var(--prof-border); position: sticky; top: 0; z-index: 10; }
+.topbar-prof { display: flex; align-items: center; justify-content: space-between; padding: 16px max(40px, calc((100% - 1480px) / 2)); background: var(--prof-chrome); border-bottom: 1px solid var(--prof-border); position: sticky; top: 0; z-index: 10; }
 .topbar-left { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .topbar-title { font-size: 20px; font-weight: 700; color: var(--prof-text); margin: 0; overflow-wrap: anywhere; }
 .topbar-sub-prof { font-size: 12px; line-height: 1.4; color: var(--prof-text-2); }
@@ -186,7 +186,7 @@
 
 .topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
-.topbar-icon-btn { position: relative; width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid var(--prof-border); background: var(--prof-card); color: var(--prof-text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.topbar-icon-btn { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--prof-border); background: var(--prof-card); color: var(--prof-text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .15s; }
 .topbar-icon-btn:hover { border-color: var(--prof-primary); color: var(--prof-primary); }
 
 .tema-toggle-btn { width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid var(--prof-border); background: var(--prof-card); color: var(--prof-text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .15s; }
@@ -632,11 +632,8 @@
   
   .agenda-layout        { grid-template-columns: 1fr; }
   .perfil-layout        { grid-template-columns: 1fr; }
-  .sidebar-prof         { width: 190px; }
-}
 
-/* -- Mobile: sidebar off-canvas -- */
-@media (max-width: 768px) {
+  /* Menú deslizable desde 1024px, como en Estudiante y Administrador */
   .btn-hamburguesa { display: flex; }
   .sidebar-backdrop { display: block; }
 
@@ -654,7 +651,10 @@
     transform: translateX(0);
     box-shadow: 4px 0 24px rgba(0,0,0,0.15);
   }
+}
 
+/* -- Mobile -- */
+@media (max-width: 768px) {
   .topbar-prof { padding: 12px 16px; }
   .topbar-title { font-size: 17px; }
 
@@ -881,12 +881,12 @@
 @media (min-width: 1920px) {
   .main-content-prof { padding-inline: max(48px, calc((100% - 1760px) / 2)); }
   .topbar-prof { padding-inline: max(48px, calc((100% - 1760px) / 2)); }
-  .sidebar-prof { width: 250px; }
+  .sidebar-prof { width: 260px; }
 }
 @media (min-width: 2560px) {
   .main-content-prof { padding-inline: max(64px, calc((100% - 2000px) / 2)); }
   .topbar-prof { padding-inline: max(64px, calc((100% - 2000px) / 2)); }
-  .sidebar-prof { width: 280px; }
+  .sidebar-prof { width: 290px; }
 }
 
 /* Laptops y ventanas de poca altura (p. ej. 1366×768): el menú lateral se desplaza */

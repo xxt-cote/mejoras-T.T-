@@ -32,7 +32,7 @@ from app.auditoria import registrar_evento_auditoria
 from app.models.correo_log import CorreoLog
 from app.models.seguridad_cuenta import RestablecimientoPassword
 from app.models.usuario import Usuario
-from app.security import PASSWORD_POLICY_MESSAGE, hash_password, password_cumple_politica
+from app.security import PASSWORD_POLICY_MESSAGE, hash_password, invalidar_sesiones, password_cumple_politica
 from app.services import bloqueo_login_service
 
 VENCE_MIN = int(os.getenv("RESET_TOKEN_MINUTES", "30"))
@@ -138,6 +138,7 @@ def restablecer(db: Session, token: str, nueva_password: str) -> Usuario:
         raise HTTPException(status_code=400, detail=MENSAJE_ENLACE_INVALIDO)
 
     usuario.password = hash_password(nueva_password)
+    invalidar_sesiones(usuario)  # quien tuviera una sesión abierta con la clave anterior queda fuera
     usuario.debe_cambiar_password = False
     # Se anulan este y cualquier otro enlace pendiente de la cuenta.
     db.query(RestablecimientoPassword).filter(

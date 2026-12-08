@@ -10,7 +10,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { environment } from '../config';
 import { obtenerFeriado } from '../shared/feriados-chile';
 import { ToastService } from '../shared/toast/toast.service';
-import { AuthService } from '../auth.service';
+import { AuthService, guardarTokenRenovado } from '../auth.service';
 import { Permission } from '../shared/auth/permission.model';
 import { AdminCitasComponent } from './citas/admin-citas';
 import { AdminProfesionalesComponent } from './profesionales/admin-profesionales';
@@ -2957,12 +2957,18 @@ toggleSidebarMovil(): void {
   perfilTabActiva: 'general' | 'horarios' | 'permisos' = 'general';
   perfilHorarios: any[] = [];
   perfilHorariosCargando = false;
+  perfilPermisos: any = null;
+  perfilPermisosCargando = false;
+  perfilPermisosError = '';
 
   seleccionarUsuarioPerfil(usuario: any, tipo: 'estudiante' | 'profesional' | 'administrador'): void {
     this.usuarioSeleccionado = usuario;
     this.usuarioSeleccionadoTipo = tipo;
     this.perfilTabActiva = 'general';
     this.perfilHorarios = [];
+    this.perfilPermisos = null;
+    this.perfilPermisosError = '';
+    this.perfilPermisosCargando = false;
 
     if (tipo === 'profesional' && this.hasPermission('agenda.gestionar')) {
       this.perfilHorariosCargando = true;
@@ -2979,11 +2985,47 @@ toggleSidebarMovil(): void {
 
   cambiarPerfilTab(tab: 'general' | 'horarios' | 'permisos'): void {
     this.perfilTabActiva = tab;
+    if (tab === 'permisos') this.cargarPermisosPerfil();
+  }
+
+  /** Permisos reales de la cuenta seleccionada. Solo el superadmin puede verlos (roles.gestionar). */
+  cargarPermisosPerfil(): void {
+    const usuario = this.usuarioSeleccionado;
+    if (!usuario || this.perfilPermisos || this.perfilPermisosCargando) return;
+    if (!this.hasPermission('roles.gestionar')) {
+      this.perfilPermisosError = 'Solo el superadministrador puede ver los permisos de una cuenta.';
+      return;
+    }
+    // Los profesionales traen el id de su cuenta aparte; en estudiantes y administradores el id ya es el de la cuenta.
+    const usuarioId = this.usuarioSeleccionadoTipo === 'profesional' ? usuario.usuario_id : usuario.id;
+    if (!usuarioId) {
+      this.perfilPermisosError = 'Este profesional no tiene una cuenta de usuario asociada.';
+      return;
+    }
+    this.perfilPermisosError = '';
+    this.perfilPermisosCargando = true;
+    this.http.get<any>(`${API}/admin/usuarios/${usuarioId}/permisos`).subscribe({
+      next: (data) => {
+        if (this.usuarioSeleccionado !== usuario) return;     // ya eligieron a otra persona
+        this.perfilPermisos = data;
+        this.perfilPermisosCargando = false;
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (this.usuarioSeleccionado !== usuario) return;
+        this.perfilPermisosCargando = false;
+        this.perfilPermisosError = err?.status === 403
+          ? 'Solo el superadministrador puede ver los permisos de una cuenta.'
+          : 'No se pudieron cargar los permisos de esta cuenta.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   cerrarPerfilUsuario(): void {
     this.usuarioSeleccionado = null;
     this.usuarioSeleccionadoTipo = null;
+    this.perfilPermisos = null;
   }
 
   // Reglas de citas (endpoint ya existente en backend: /admin/configuracion)
@@ -3205,7 +3247,8 @@ toggleSidebarMovil(): void {
           this.http.patch(`${API}/configuracion-centro/cambiar-password`, {
             contrasena_actual: payload.contrasena_actual, contrasena_nueva: payload.contrasena_nueva
           }).subscribe({
-            next: () => {
+            next: (res) => {
+              guardarTokenRenovado(res);
               // Caso: perfil OK + contraseña OK.
               this.mensajeExito = 'Perfil y contraseña actualizados correctamente.';
               this.adminPerfilRef?.finalizarEdicion(true);

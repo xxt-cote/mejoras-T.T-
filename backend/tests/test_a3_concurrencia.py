@@ -48,6 +48,7 @@ import app.models.init  # noqa: F401
 import app.models.solicitud_horario  # noqa: F401
 
 from app.database import Base
+from app.models.bloque_horario_semanal import BloqueHorarioSemanal
 from app.models.cita import Cita
 from app.models.profesional import Profesional
 from app.models.usuario import Usuario
@@ -743,6 +744,12 @@ def test_crear_cita_guarda_fecha_canonica_aunque_llegue_sin_ceros(db_session):
     assert fecha_cruda != fecha_canonica  # strings distintos, misma fecha real
 
     prof = _profesional(db_session, duracion_min=45)
+    # Un estudiante solo reserva días con agenda aprobada: sin este bloque la prueba fallaría por esa regla
+    # y no por la fecha, y lo haría justo los días en que la fecha tiene un dígito (cuando no se omite).
+    db_session.add(BloqueHorarioSemanal(
+        profesional_id=prof.id, dia_semana=date.fromisoformat(fecha_canonica).weekday(),
+        hora_inicio="09:00", hora_fin="17:00", tipo="disponible",
+    ))
     est = _estudiante(db_session, correo="canon-citas@sesaes.cl", rut="a3-canon-citas")
     db_session.commit()
 

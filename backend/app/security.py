@@ -1,7 +1,9 @@
 import bcrypt
+import hmac
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
-from jose import jwt
+import jwt
 
 _HASH_PREFIXES = ("$2a$", "$2b$", "$2y$")
 
@@ -46,19 +48,38 @@ def password_cumple_politica(password) -> bool:
 # fabricar un token válido (incluso de SUPERADMIN).
 #
 # Generar una clave:  python -c "import secrets; print(secrets.token_hex(32))"
-_CLAVES_NO_PERMITIDAS = {
-    "",
-    "dev-only-inseguro-cambiar-en-produccion",
-    "CAMBIAR_POR_UNA_CLAVE_LARGA_Y_ALEATORIA",
-}
+_LARGO_MINIMO_CLAVE_JWT = 32
+_CARACTERES_DISTINTOS_MINIMOS = 12
+
+# Fragmentos típicos de claves de ejemplo o de relleno (se comparan en minúsculas). Los archivos
+# .env.example traen textos como "REEMPLAZAR_..." y no deben poder usarse tal cual.
+_FRAGMENTOS_DE_CLAVE_DE_EJEMPLO = (
+    "reemplaz", "cambiar", "changeme", "change-me", "change_me", "password", "contrasena", "contraseña",
+    "example", "ejemplo", "dev-only", "inseguro", "insecure", "default", "placeholder", "secretkey",
+    "secret-key", "secret_key", "tu-clave", "your-key", "your_key", "your-secret", "yoursecret",
+)
+
+
+def _problema_de_clave_jwt(clave: str) -> str | None:
+    """Devuelve por qué la clave no sirve para firmar sesiones, o None si es aceptable."""
+    if not clave:
+        return "está vacía"
+    if len(clave) < _LARGO_MINIMO_CLAVE_JWT:
+        return f"es demasiado corta (mínimo {_LARGO_MINIMO_CLAVE_JWT} caracteres)"
+    minuscula = clave.lower()
+    if any(f in minuscula for f in _FRAGMENTOS_DE_CLAVE_DE_EJEMPLO):
+        return "parece un valor de ejemplo o de relleno"
+    if len(set(clave)) < _CARACTERES_DISTINTOS_MINIMOS:
+        return "es demasiado repetitiva (muy pocos caracteres distintos)"
+    return None
 
 
 def _leer_jwt_secret_key() -> str:
     clave = os.getenv("JWT_SECRET_KEY", "").strip()
-    if clave in _CLAVES_NO_PERMITIDAS:
+    problema = _problema_de_clave_jwt(clave)
+    if problema:
         raise RuntimeError(
-            "Falta JWT_SECRET_KEY (o tiene un valor de ejemplo). Defínela en "
-            "backend/.env con una clave larga y aleatoria: "
+            f"JWT_SECRET_KEY no es válida: {problema}. Defínela en backend/.env con una clave larga y aleatoria: "
             'python -c "import secrets; print(secrets.token_hex(32))"'
         )
     return clave
@@ -82,10 +103,25 @@ def create_access_token(data: dict) -> str:
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
+def token_de_usuario(usuario) -> str:
+    """Token de sesión de la cuenta, con el contador vigente (`tv`) para poder invalidarlo después."""
+    return create_access_token({
+        "id": usuario.id,
+        "rol": usuario.rol,
+        "correo": usuario.correo,
+        "tv": int(usuario.token_version or 0),
+    })
+
+
+def invalidar_sesiones(usuario) -> None:
+    """Deja sin efecto todos los tokens ya emitidos de la cuenta. Llamar al cambiar o restablecer la contraseña."""
+    usuario.token_version = int(usuario.token_version or 0) + 1
+
+
 def decode_access_token(token: str) -> dict:
     """
     Valida la firma y expiración del token y devuelve su payload.
-    Lanza jose.JWTError si el token es inválido, fue alterado, o expiró.
+    Lanza jwt.PyJWTError si el token es inválido, fue alterado, o expiró.
     """
     return jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
 
@@ -103,6 +139,19 @@ def is_legacy_plaintext(stored_password: str) -> bool:
     return not (stored_password and stored_password.startswith(_HASH_PREFIXES))
 
 
+# Hash bcrypt de una contraseña inventada, con el mismo costo que los reales. El login lo verifica cuando el
+# correo no existe, para que responder "no existe" no sea más rápido que responder "clave incorrecta".
+_HASH_DE_RELLENO = bcrypt.hashpw(secrets.token_bytes(16).hex().encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def gastar_tiempo_de_verificacion(plain_password: str) -> None:
+    """Hace el mismo trabajo que verificar una contraseña real, sin ningún resultado útil."""
+    try:
+        bcrypt.checkpw((plain_password or "").encode("utf-8")[:72], _HASH_DE_RELLENO.encode("utf-8"))
+    except ValueError:
+        pass
+
+
 def verify_password(plain_password: str, stored_password: str) -> bool:
     """
     Verifica una contraseña contra lo guardado en la base de datos.
@@ -112,7 +161,7 @@ def verify_password(plain_password: str, stored_password: str) -> bool:
     if not stored_password or not plain_password:
         return False
     if is_legacy_plaintext(stored_password):
-        return stored_password == plain_password
+        return hmac.compare_digest(stored_password.encode("utf-8"), plain_password.encode("utf-8"))
     try:
         return bcrypt.checkpw(plain_password.encode("utf-8"), stored_password.encode("utf-8"))
     except ValueError:

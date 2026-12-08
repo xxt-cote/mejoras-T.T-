@@ -28,10 +28,12 @@ interface PersonaDelCentro { usuario_id: number | null; nombre: string; especial
   styleUrls: ['./admin-ausencias.css']
 })
 export class AdminAusenciasComponent implements OnInit {
-  readonly filtros = FILTROS_ESTADO;
-  readonly etiquetaEstado = ETIQUETA_ESTADO;
-  readonly etiquetaFase = ETIQUETA_FASE;
-  readonly minMotivo = MIN_MOTIVO;
+  // Getters y no campos: leen la constante al usarla. Copiarla al construir el componente dejaba `undefined`
+  // en algunas corridas de la suite completa (el módulo de utilidades aún no estaba inicializado).
+  get filtros() { return FILTROS_ESTADO; }
+  get etiquetaEstado() { return ETIQUETA_ESTADO; }
+  get etiquetaFase() { return ETIQUETA_FASE; }
+  get minMotivo() { return MIN_MOTIVO; }
 
   filtro: FiltroEstado = 'pendiente';
   solicitudes: SolicitudGestion[] = [];

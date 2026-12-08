@@ -4,7 +4,9 @@ from pydantic import BaseModel
 
 from app.database import get_db
 from app.models.usuario import Usuario
-from app.security import verify_password, hash_password, is_legacy_plaintext, create_access_token
+from app.security import (
+    verify_password, hash_password, is_legacy_plaintext, token_de_usuario, gastar_tiempo_de_verificacion,
+)
 from app.rate_limiter import limiter
 from app.services import bloqueo_login_service as bloqueo
 
@@ -36,7 +38,15 @@ def login(request: Request, data: LoginRequest, db: Session = Depends(get_db)):
             detail=f"Demasiados intentos fallidos. Intenta de nuevo en {minutos} minuto(s) o usa \"¿Olvidaste tu contraseña?\".",
         )
 
-    if not user or not verify_password(data.password, user.password):
+    if user is None:
+        # Mismo costo que verificar una contraseña real: así no se distingue por el tiempo de respuesta
+        # un correo que no existe de una contraseña incorrecta.
+        gastar_tiempo_de_verificacion(data.password)
+        clave_correcta = False
+    else:
+        clave_correcta = verify_password(data.password, user.password)
+
+    if not clave_correcta:
         bloqueo.registrar_fallo(db, data.correo)
         db.commit()
         raise credenciales_invalidas
@@ -54,11 +64,7 @@ def login(request: Request, data: LoginRequest, db: Session = Depends(get_db)):
     if user.activo is False:
         raise HTTPException(status_code=403, detail="Esta cuenta ha sido desactivada. Contacta al administrador.")
 
-    token = create_access_token({
-        "id":     user.id,
-        "rol":    user.rol,
-        "correo": user.correo,
-    })
+    token = token_de_usuario(user)
 
     return {
         "message": "Login correcto",

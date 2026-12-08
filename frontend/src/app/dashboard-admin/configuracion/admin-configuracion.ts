@@ -68,15 +68,24 @@ export class AdminConfiguracionComponent {
   @Input() perfilHorariosCargando = false;
   @Input() puedeVerHorariosPerfil = false;
 
-  // Licencias/permisos/faltas/vacaciones (visual por ahora — se conecta a
-  // datos reales cuando exista el flujo de solicitudes desde Dashboard
-  // Profesional). Dos niveles de acceso, sin permisos nuevos:
-  //   - profesionales.gestionar → gestión completa (hoy solo SUPERADMIN
-  //     por defecto; un ADMIN la recibe solo si SUPERADMIN se la asigna).
-  //   - profesionales.ver → panel reducido de solo lectura: estado +
-  //     fecha estimada de retorno. NUNCA documentos ni nombre del suplente.
-  @Input() puedeGestionarAusenciasProfesional = false;
-  @Input() puedeVerAusenciasBasicoProfesional = false;
+  // Pestaña «Permisos y accesos» del perfil: lo carga el panel padre al abrirla (solo el superadmin puede verlo).
+  @Input() perfilPermisosCargando = false;
+  @Input() perfilPermisosError = '';
+  gruposPermisos: { nombre: string; permisos: { clave: string; etiqueta: string }[] }[] = [];
+  private _perfilPermisos: any = null;
+
+  @Input() set perfilPermisos(valor: any) {
+    this._perfilPermisos = valor;
+    // Se agrupa una sola vez al recibir los datos (el orden por grupo y nombre ya viene del backend).
+    const grupos: { nombre: string; permisos: { clave: string; etiqueta: string }[] }[] = [];
+    for (const p of valor?.permisos ?? []) {
+      let g = grupos.find(x => x.nombre === p.grupo);
+      if (!g) { g = { nombre: p.grupo, permisos: [] }; grupos.push(g); }
+      g.permisos.push(p);
+    }
+    this.gruposPermisos = grupos;
+  }
+  get perfilPermisos(): any { return this._perfilPermisos; }
 
   @Input() auditoria: any[] = [];
   @Input() auditFiltroDesde = '';
@@ -143,16 +152,6 @@ export class AdminConfiguracionComponent {
     );
   }
 
-
-  // Estructura visual (sin datos reales todavía — ver nota en el panel):
-  // se conectará cuando el profesional pueda solicitar estos ítems desde
-  // su propio dashboard y el admin pueda aceptar/rechazar/modificar.
-  readonly categoriasAusencia = [
-    { tipo: 'licencia_medica', etiqueta: 'Licencias médicas', icono: 'medical_services' },
-    { tipo: 'permiso_administrativo', etiqueta: 'Permisos administrativos', icono: 'badge' },
-    { tipo: 'falta', etiqueta: 'Faltas', icono: 'event_busy' },
-    { tipo: 'vacaciones', etiqueta: 'Vacaciones', icono: 'beach_access' }
-  ];
 
   /** Nombre + apellido, sin prefijo profesional (Dr./Dra.): "Dra. Valentina Rojas" → VR. */
   inicialesNombre(nombre: unknown): string {
