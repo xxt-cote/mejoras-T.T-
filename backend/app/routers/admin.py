@@ -942,7 +942,7 @@ def get_profesionales_admin(db: Session = Depends(get_db), current_user: dict = 
             "especialidad": p.especialidad,
             "iniciales": p.iniciales, "descripcion": p.descripcion,
             "duracion_min": p.duracion_min, "estado": p.estado or "activo",
-            "correo": p.correo or getattr(usuarios_contacto.get(p.usuario_id), "correo", None), "rut": p.rut, "usuario_id": p.usuario_id,
+            "correo": p.correo or getattr(usuarios_contacto.get(p.usuario_id), "correo", None), "rut": p.rut, "registro_profesional": p.registro_profesional, "usuario_id": p.usuario_id,
             "foto_url": p.foto_url, "color_identificador": p.color_identificador,
             # Jornada y colación vigentes: la agenda administrativa las muestra
             # (franja de colación y hora de salida). Sin estos campos la
@@ -1066,6 +1066,7 @@ def crear_profesional(
         duracion_min=datos.duracion_min or 45,
         correo=datos.correo,
         rut=datos.rut,
+        registro_profesional=datos.registro_profesional or None,
         estado="activo",
         usuario_id=nuevo_usuario.id,
         color_identificador=datos.color_identificador,
@@ -1223,6 +1224,9 @@ def actualizar_profesional(
         prof.rut = datos.rut
         if usuario_contacto:
             usuario_contacto.rut = datos.rut
+
+    if datos.registro_profesional is not None:
+        prof.registro_profesional = datos.registro_profesional or None  # "" lo quita
 
     if datos.estado is not None:
         prof.estado = datos.estado

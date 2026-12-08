@@ -2378,13 +2378,13 @@ toggleSidebarMovil(): void {
     });
   }
 
-  onCambiarContactoProfesional(payload: { profesional: any; correo: string; rut: string }): void {
+  onCambiarContactoProfesional(payload: { profesional: any; correo: string; rut: string; registro: string }): void {
     if (!this.hasPermission('profesionales.gestionar')) return;
-    this.http.patch(API + '/admin/profesionales/' + payload.profesional.id, { correo: payload.correo, rut: payload.rut }).subscribe({
+    this.http.patch(API + '/admin/profesionales/' + payload.profesional.id, { correo: payload.correo, rut: payload.rut, registro_profesional: payload.registro }).subscribe({
       next: () => {
         this.adminProfesionalesRef?.cerrarModalAcciones();
         this.cargarProfesionales();
-        this.mensajeExito = 'Correo institucional y RUT actualizados.';
+        this.mensajeExito = 'Correo institucional, RUT y N° de registro actualizados.';
         this.cdr.detectChanges();
       },
       error: err => { this.mensajeError = err?.error?.detail || 'No se pudieron actualizar los datos de contacto.'; this.cdr.detectChanges(); }

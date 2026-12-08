@@ -3013,4 +3013,4 @@ Nada de lo anterior es asesoría jurídica.
 
 - Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
 - Frontend: `npx ng test --watch=false` en `frontend`.
-- Migraciones: `python -m alembic current` debe mostrar la revisión `c5d7e9f1a234`.
+- Migraciones: `python -m alembic current` debe mostrar la revisión `d6e8f0a1b345`.

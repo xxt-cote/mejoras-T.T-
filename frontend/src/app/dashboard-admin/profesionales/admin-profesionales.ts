@@ -38,7 +38,7 @@ export class AdminProfesionalesComponent {
   // ── Intenciones emitidas al shell (el shell ejecuta el CRUD real) ──
   @Output() crearProfesional  = new EventEmitter<any>();
   @Output() cambiarEstado     = new EventEmitter<{ profesional: any; nuevoEstado: string; motivo: string }>();
-  @Output() cambiarContacto = new EventEmitter<{ profesional: any; correo: string; rut: string }>();
+  @Output() cambiarContacto = new EventEmitter<{ profesional: any; correo: string; rut: string; registro: string }>();
   @Output() cambiarDuracion   = new EventEmitter<{ profesional: any; duracionMin: number }>();
   @Output() cambiarTratamiento = new EventEmitter<{ profesional: any; tratamiento: string | null }>();
   @Output() cambiarColorIdentificador = new EventEmitter<{ profesional: any; color: string | null }>();
@@ -149,7 +149,7 @@ export class AdminProfesionalesComponent {
   // ══════════════════════════════════════
   modalProfAbierto = false;
   mostrarConfirmacionProf = false;
-  profNuevoDatos: any = { nombre: '', tratamiento: '', especialidad: '', especialidadNueva: '', correo: '', rut: '', estado: 'activo', password: '', color_identificador: null };
+  profNuevoDatos: any = { nombre: '', tratamiento: '', especialidad: '', especialidadNueva: '', correo: '', rut: '', registro_profesional: '', estado: 'activo', password: '', color_identificador: null };
   passwordConfirmacion = '';
   get passwordValida(): boolean {
     return evaluarPassword(this.profNuevoDatos.password).valida && new TextEncoder().encode(this.profNuevoDatos.password).length <= 72;
@@ -166,7 +166,7 @@ export class AdminProfesionalesComponent {
 
   abrirModalAgregar(): void {
     if (!this.puedeGestionarProfesionales) return;
-    this.profNuevoDatos = { nombre: '', tratamiento: '', especialidad: '', especialidadNueva: '', correo: '', rut: '', estado: 'activo', password: '', color_identificador: null };
+    this.profNuevoDatos = { nombre: '', tratamiento: '', especialidad: '', especialidadNueva: '', correo: '', rut: '', registro_profesional: '', estado: 'activo', password: '', color_identificador: null };
     this.passwordConfirmacion = '';
     this.duracionNumero = 45; this.duracionUnidad = 'minutos';
     this.mostrarConfirmacionProf = false; this.rutValido = true; this.correoValido = true;
@@ -183,6 +183,9 @@ export class AdminProfesionalesComponent {
     const dvCalc = dvEsperado === 11 ? '0' : dvEsperado === 10 ? 'K' : String(dvEsperado);
     return dv === dvCalc;
   }
+
+  /** N° de registro de la Superintendencia de Salud: solo dígitos, hasta 10 (vacío = sin registro). */
+  registroValido(valor: string | null | undefined): boolean { return /^\d{0,10}$/.test((valor || '').trim()); }
 
   onRutChange(): void { this.rutValido = !this.profNuevoDatos.rut || this.validarRut(this.profNuevoDatos.rut); }
   onCorreoChange(): void { this.correoValido = !this.profNuevoDatos.correo || /^[a-zA-Z0-9._%+\-]+@utem\.cl$/.test(this.profNuevoDatos.correo); }
@@ -202,6 +205,7 @@ export class AdminProfesionalesComponent {
     if (!this.profNuevoDatos.correo.trim()) { this.errorValidacion.emit('El correo es obligatorio.'); return false; }
     if (!this.correoValido) { this.errorValidacion.emit('El correo debe ser @utem.cl.'); return false; }
     if (this.profNuevoDatos.rut && !this.rutValido) { this.errorValidacion.emit('El RUT ingresado no es válido.'); return false; }
+    if (!this.registroValido(this.profNuevoDatos.registro_profesional)) { this.errorValidacion.emit('El N° de registro debe tener solo dígitos (máximo 10).'); return false; }
     if (!this.passwordValida) { this.errorValidacion.emit('La contraseña debe tener al menos 8 caracteres, mayúscula, minúscula, número y carácter especial, sin espacios, y como máximo 72 bytes UTF-8.'); return false; }
     if (this.profNuevoDatos.password !== this.passwordConfirmacion) { this.errorValidacion.emit('Las contraseñas no coinciden.'); return false; }
     this.mostrarConfirmacionProf = true;
@@ -219,6 +223,7 @@ export class AdminProfesionalesComponent {
       nombre: this.profNuevoDatos.nombre, tratamiento: this.profNuevoDatos.tratamiento || null,
       especialidad: especialidadFinal,
       correo: this.profNuevoDatos.correo, rut: this.profNuevoDatos.rut,
+      registro_profesional: (this.profNuevoDatos.registro_profesional || '').trim() || null,
       duracion_min: this.duracionEnMinutos, estado: 'activo', password: this.profNuevoDatos.password,
       color_identificador: this.profNuevoDatos.color_identificador || null
     });
@@ -238,7 +243,7 @@ export class AdminProfesionalesComponent {
 
   abrirModalAcciones(p: any): void {
     if (!this.puedeGestionarProfesionales) return;
-    this.profSeleccionado = { ...p, nuevoCorreo: p.correo || '', nuevoRut: p.rut || '', nuevoEstado: p.estado, motivoCambio: '', nuevoTratamiento: p.tratamiento || '', nuevoColor: p.color_identificador || null };
+    this.profSeleccionado = { ...p, nuevoCorreo: p.correo || '', nuevoRut: p.rut || '', nuevoRegistro: p.registro_profesional || '', nuevoEstado: p.estado, motivoCambio: '', nuevoTratamiento: p.tratamiento || '', nuevoColor: p.color_identificador || null };
     this.duracionNumero = p.duracion_min <= 60 ? p.duracion_min : Math.round(p.duracion_min / 60);
     this.duracionUnidad = p.duracion_min > 60 ? 'horas' : 'minutos';
     this.modalAccionesAbierto = true;
@@ -286,7 +291,11 @@ export class AdminProfesionalesComponent {
     if (rut && !this.validarRut(rut)) {
       this.errorValidacion.emit('El RUT ingresado no es válido.'); return;
     }
-    this.cambiarContacto.emit({ profesional: this.profSeleccionado, correo, rut });
+    const registro = (this.profSeleccionado.nuevoRegistro || '').trim();
+    if (!this.registroValido(registro)) {
+      this.errorValidacion.emit('El N° de registro debe tener solo dígitos (máximo 10).'); return;
+    }
+    this.cambiarContacto.emit({ profesional: this.profSeleccionado, correo, rut, registro });
   }
 
   guardarDuracionProfesional(): void {

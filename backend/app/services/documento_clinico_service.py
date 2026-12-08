@@ -28,6 +28,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.cita import Cita
+from app.models.configuracion_centro import ConfiguracionCentro
 from app.models.documento_clinico import (
     DocumentoClinico,
     ESTADO_ANULADO,
@@ -214,8 +215,12 @@ def _base_contenido(cita: Cita, prof: Profesional, est: Usuario, ahora: datetime
     }
 
 
-def _contenido_receta(cita, prof, est, receta, ahora) -> dict:
+def _contenido_receta(cita, prof, est, receta, ahora, centro=None) -> dict:
     c = _base_contenido(cita, prof, est, ahora)
+    if prof.registro_profesional:
+        c["profesional"]["registro"] = prof.registro_profesional
+    if centro is not None and centro.direccion:
+        c["centro"] = {"direccion": centro.direccion}
     c["medicamentos"] = [m.model_dump() for m in receta.medicamentos]
     c["valida_hasta"] = receta.valida_hasta.isoformat()
     return c
@@ -256,7 +261,8 @@ def emitir_documentos(
 
     pedidos = []
     if receta is not None:
-        pedidos.append((TIPO_RECETA, _contenido_receta(cita, prof, est, receta, ahora)))
+        centro = db.query(ConfiguracionCentro).first()
+        pedidos.append((TIPO_RECETA, _contenido_receta(cita, prof, est, receta, ahora, centro)))
     if justificativo is not None:
         pedidos.append((TIPO_JUSTIFICATIVO, _contenido_justificativo(cita, prof, est, justificativo, ahora)))
 
@@ -491,8 +497,10 @@ def _titulo_seccion(pdf, texto):
 def renderizar_pdf(doc: DocumentoClinico) -> bytes:
     from fpdf import FPDF
 
+    if doc.tipo == TIPO_RECETA:
+        return _renderizar_receta(doc)
+
     c = doc.contenido
-    es_receta = doc.tipo == TIPO_RECETA
     titulo = _NOMBRE_TIPO.get(doc.tipo, doc.tipo)
 
     pdf = FPDF()
@@ -543,114 +551,43 @@ def renderizar_pdf(doc: DocumentoClinico) -> bytes:
         [(est["nombre"] or "", True), (f"RUT {est['rut']}" if est.get("rut") else "", False), (est.get("carrera") or "", False)],
     )
 
-    if es_receta:
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.set_text_color(*_TINTA)
-        limite = c.get("valida_hasta")
-        pdf.multi_cell(0, 5, _l1("Fecha limite de uso (inclusive): " + (fecha_corta(limite) if limite else "no registrada en este documento antiguo")), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("Helvetica", "", 7)
-        pdf.set_text_color(*_GRIS)
-        pdf.multi_cell(0, 4, _l1("La duracion del tratamiento es independiente. La verificacion no registra entregas ni autoriza repeticiones."), new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(3)
-        pdf.set_font("Helvetica", "B", 8)
-        pdf.set_text_color(*_VERDE)
-        pdf.cell(0, 6, "RP (PRESCRIPCIÓN)", ln=True)
-        for m in c["medicamentos"]:
-            col = ancho_util / 4
-            valores = [("Dosis", m["dosis"]), ("Vía", m["via"]),
-                       ("Frecuencia", m["frecuencia"]), ("Periodo", m["periodo"])]
-            extra = []
-            if m.get("cantidad"):
-                extra.append(f"Cantidad: {m['cantidad']}")
-            if m.get("marca"):
-                extra.append(f"Alternativa comercial: {m['marca']}")
-            if m.get("indicacion"):
-                extra.append(f"Indicación: {m['indicacion']}")
-            texto_extra = "  |  ".join(extra)
-            pdf.set_font("Helvetica", "B", 10)
-            alto_titulo = max(8, pdf.multi_cell(ancho_util - 6, 5, _l1(m["medicamento"]), dry_run=True, output="HEIGHT") + 3)
-            pdf.set_font("Helvetica", "B", 9)
-            alto_valores = max(pdf.multi_cell(col - 6, 5, _l1(v), dry_run=True, output="HEIGHT") for _, v in valores)
-            pdf.set_font("Helvetica", "", 8)
-            alto_extra = pdf.multi_cell(ancho_util - 6, 4, _l1(texto_extra), dry_run=True, output="HEIGHT") if texto_extra else 0
-            alto = alto_titulo + 4 + alto_valores + 5 + (alto_extra + 3 if texto_extra else 0)
-            y0 = pdf.get_y()
-            if y0 + alto > 215:
-                pdf.set_xy(15, y0)
-                pdf.set_font("Helvetica", "I", 8)
-                pdf.set_text_color(*_GRIS)
-                pdf.cell(ancho_util, 5, "Continúa en la página siguiente", align="R")
-                pdf.add_page()
-                pdf.set_fill_color(*_VERDE)
-                pdf.rect(0, 0, pdf.w, 3, style="F")
-                pdf.set_xy(15, 12)
-                pdf.set_font("Helvetica", "B", 8)
-                pdf.cell(0, 6, _l1("RP (continuación) - Folio " + doc.folio), new_x="LMARGIN", new_y="NEXT", align="L")
-                y0 = pdf.get_y()
-            pdf.set_draw_color(226, 232, 240)
-            pdf.rect(15, y0, ancho_util, alto)
-            pdf.set_fill_color(*_FONDO)
-            pdf.rect(15, y0, ancho_util, alto_titulo, style="DF")
-            pdf.set_xy(18, y0 + 1.5)
-            pdf.set_font("Helvetica", "B", 10)
-            pdf.set_text_color(*_TINTA)
-            pdf.multi_cell(ancho_util - 6, 5, _l1(m["medicamento"]), new_x="LMARGIN", new_y="NEXT", align="L")
-            for indice, (etiqueta, valor) in enumerate(valores):
-                x = 18 + indice * col
-                y = y0 + alto_titulo + 2
-                pdf.set_xy(x, y)
-                pdf.set_font("Helvetica", "", 7)
-                pdf.set_text_color(*_GRIS)
-                pdf.cell(col - 6, 4, _l1(etiqueta))
-                pdf.set_xy(x, y + 4)
-                pdf.set_font("Helvetica", "B", 9)
-                pdf.set_text_color(*_TINTA)
-                pdf.multi_cell(col - 6, 5, _l1(valor), new_x="LMARGIN", new_y="NEXT", align="L")
-            if texto_extra:
-                pdf.set_xy(18, y0 + alto_titulo + 4 + alto_valores + 5)
-                pdf.set_font("Helvetica", "", 8)
-                pdf.set_text_color(*_GRIS)
-                pdf.multi_cell(ancho_util - 6, 4, _l1(texto_extra), new_x="LMARGIN", new_y="NEXT", align="L")
-            pdf.set_xy(15, y0 + alto + 4)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(*_TINTA)
+    pdf.multi_cell(0, 5, _l1("Se certifica que el/la estudiante individualizado/a fue atendido/a en este servicio, según el siguiente detalle:"))
+    pdf.ln(3)
+    _titulo_seccion(pdf, "Datos de la atención")
+    y = pdf.get_y()
+    col = ancho_util / 3
+    _campo(pdf, 18, y, col, "Fecha", fecha_corta(at["fecha"]))
+    _campo(pdf, 18 + col, y, col, "Hora", at["hora"])
+    _campo(pdf, 18 + 2 * col, y, col, "Modalidad", at.get("modalidad"))
+    _campo(pdf, 18, y + 11, col, "Especialidad", prof.get("especialidad"))
+    _campo(pdf, 18 + col, y + 11, col, "Tipo de atención", at.get("tipo_atencion"))
+    _campo(pdf, 18 + 2 * col, y + 11, col, "Motivo de consulta", at.get("motivo_consulta"))
+    pdf.set_xy(15, y + 26)
 
-    else:
+    _titulo_seccion(pdf, "Reposo e indicaciones")
+    y = pdf.get_y()
+    r = c["reposo"]
+    _campo(pdf, 18, y, col, "Reposo", "Si" if r["indicado"] else "No")
+    if r["indicado"]:
+        _campo(pdf, 18 + col, y, col, "Desde - hasta", f"{fecha_corta(r['desde'])} - {fecha_corta(r['hasta'])}")
+        _campo(pdf, 18 + 2 * col, y, col, "Días", str(r["dias"]))
+    _campo(pdf, 18, y + 11, ancho_util, "Restricciones de actividad", c.get("restricciones") or "Sin restricciones")
+    _campo(pdf, 18, y + 22, ancho_util, "Control sugerido", fecha_corta(c["control_sugerido"]) if c.get("control_sugerido") else "No requiere")
+    pdf.set_xy(15, y + 36)
+
+    if c.get("observaciones"):
+        pdf.set_font("Helvetica", "B", 7)
+        pdf.set_text_color(*_GRIS)
+        pdf.cell(0, 5, "OBSERVACIONES DEL PROFESIONAL", ln=True)
         pdf.set_font("Helvetica", "", 9)
         pdf.set_text_color(*_TINTA)
-        pdf.multi_cell(0, 5, _l1("Se certifica que el/la estudiante individualizado/a fue atendido/a en este servicio, según el siguiente detalle:"))
-        pdf.ln(3)
-        _titulo_seccion(pdf, "Datos de la atención")
-        y = pdf.get_y()
-        col = ancho_util / 3
-        _campo(pdf, 18, y, col, "Fecha", fecha_corta(at["fecha"]))
-        _campo(pdf, 18 + col, y, col, "Hora", at["hora"])
-        _campo(pdf, 18 + 2 * col, y, col, "Modalidad", at.get("modalidad"))
-        _campo(pdf, 18, y + 11, col, "Especialidad", prof.get("especialidad"))
-        _campo(pdf, 18 + col, y + 11, col, "Tipo de atención", at.get("tipo_atencion"))
-        _campo(pdf, 18 + 2 * col, y + 11, col, "Motivo de consulta", at.get("motivo_consulta"))
-        pdf.set_xy(15, y + 26)
-
-        _titulo_seccion(pdf, "Reposo e indicaciones")
-        y = pdf.get_y()
-        r = c["reposo"]
-        _campo(pdf, 18, y, col, "Reposo", "Si" if r["indicado"] else "No")
-        if r["indicado"]:
-            _campo(pdf, 18 + col, y, col, "Desde - hasta", f"{fecha_corta(r['desde'])} - {fecha_corta(r['hasta'])}")
-            _campo(pdf, 18 + 2 * col, y, col, "Días", str(r["dias"]))
-        _campo(pdf, 18, y + 11, ancho_util, "Restricciones de actividad", c.get("restricciones") or "Sin restricciones")
-        _campo(pdf, 18, y + 22, ancho_util, "Control sugerido", fecha_corta(c["control_sugerido"]) if c.get("control_sugerido") else "No requiere")
-        pdf.set_xy(15, y + 36)
-
-        if c.get("observaciones"):
-            pdf.set_font("Helvetica", "B", 7)
-            pdf.set_text_color(*_GRIS)
-            pdf.cell(0, 5, "OBSERVACIONES DEL PROFESIONAL", ln=True)
-            pdf.set_font("Helvetica", "", 9)
-            pdf.set_text_color(*_TINTA)
-            pdf.multi_cell(0, 5, _l1(c["observaciones"]))
-            pdf.ln(2)
-        pdf.set_font("Helvetica", "I", 7)
-        pdf.set_text_color(*_GRIS)
-        pdf.multi_cell(0, 4, _l1("Diagnóstico: no incluido. Este documento justifica la inasistencia del estudiante en la fecha indicada y no constituye licencia médica."))
+        pdf.multi_cell(0, 5, _l1(c["observaciones"]))
+        pdf.ln(2)
+    pdf.set_font("Helvetica", "I", 7)
+    pdf.set_text_color(*_GRIS)
+    pdf.multi_cell(0, 4, _l1("Diagnóstico: no incluido. Este documento justifica la inasistencia del estudiante en la fecha indicada y no constituye licencia médica."))
 
     # El folio aleatorio existente es el identificador único: barras y QR lo reutilizan.
     # No se dibuja firma ni línea para firmar, incluso en documentos históricos.
@@ -684,13 +621,184 @@ def renderizar_pdf(doc: DocumentoClinico) -> bytes:
     h = doc.huella_sha256
     pdf.cell(0, 4, f"Huella SHA-256: {h[:4]}...{h[-4:]}")
 
+    if doc.estado == ESTADO_ANULADO:
+        with pdf.rotation(40, pdf.w / 2, 140):
+            pdf.set_font("Helvetica", "B", 56)
+            pdf.set_text_color(220, 38, 38)
+            pdf.set_xy(20, 128)
+            pdf.cell(pdf.w - 40, 20, "ANULADO", align="C")
+
+    return bytes(pdf.output())
+
+
+# Espacio vertical donde ya no caben más medicamentos en la hoja (debajo va el bloque de verificación).
+_LIMITE_DETALLE_Y = 222
+
+
+def _franja_y_continuacion(pdf, folio: str) -> None:
+    pdf.set_fill_color(*_VERDE)
+    pdf.rect(0, 0, pdf.w, 3, style="F")
+    pdf.set_xy(15, 12)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.set_text_color(*_TINTA)
+    pdf.cell(0, 6, _l1("Receta de Medicamentos (continuación) - Folio " + folio), new_x="LMARGIN", new_y="NEXT", align="L")
+
+
+def _renderizar_receta(doc: DocumentoClinico) -> bytes:
+    """Receta con el orden del modelo sugerido: encabezado con folio, barras y QR; datos de quien
+    receta y del estudiante; detalle de medicamentos; bloque de verificación. No declara firma
+    electrónica avanzada: es un documento electrónico verificable por folio, QR y huella."""
+    from fpdf import FPDF
+
+    c = doc.contenido
+    prof, est = c["profesional"], c["estudiante"]
+    centro = c.get("centro") or {}
+    emitido_local = a_hora_local(c["emitido_en"])
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+    pdf.set_margins(15, 15, 15)
+    ancho_util = pdf.w - 30
+
+    # Encabezado: institución | título y folio | QR con código verificador
+    pdf.set_fill_color(*_VERDE)
+    pdf.rect(0, 0, pdf.w, 3, style="F")
+    if os.path.exists(_LOGO_PATH):
+        pdf.image(_LOGO_PATH, x=15, y=9, w=16)
+    pdf.set_xy(15, 30)
+    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.set_text_color(*_TINTA)
+    pdf.multi_cell(44, 3.4, _l1(NOMBRE_INSTITUCION), new_x="LMARGIN", new_y="NEXT", align="L")
+    pdf.set_font("Helvetica", "", 6.5)
+    pdf.set_text_color(*_GRIS)
+    pdf.multi_cell(44, 3.2, _l1(NOMBRE_SERVICIO), align="L")
+
+    pdf.set_xy(70, 10)
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.set_text_color(*_TINTA)
+    pdf.cell(70, 8, _l1("Receta de Medicamentos"), align="C")
+    pdf.set_xy(70, 19)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(70, 5, _l1("Folio: " + doc.folio), align="C")
+    pdf.set_xy(70, 25)
+    pdf.set_font("Helvetica", "", 7.5)
+    pdf.set_text_color(*_GRIS)
+    pdf.cell(70, 4, _l1("Fecha emisión: " + emitido_local.strftime("%d-%m-%Y, %H:%M:%S")), align="C")
+
+    lado_qr = 24
+    x_qr = pdf.w - 15 - lado_qr
+    _dibujar_qr(pdf, url_validacion(doc.folio), x_qr, 8, lado_qr)
+    pdf.set_xy(x_qr - 6, 33)
+    pdf.set_font("Helvetica", "", 6.5)
+    pdf.cell(lado_qr + 6, 3, "Código verificador", align="C")
+    pdf.set_xy(x_qr - 6, 36)
+    pdf.set_font("Helvetica", "B", 7)
+    pdf.set_text_color(*_TINTA)
+    pdf.cell(lado_qr + 6, 3.5, doc.folio, align="C")
+
+    texto_barras = "*" + doc.folio + "*"
+    ancho_barra = 0.8
+    ancho_codigo = len(texto_barras) * (16 / 3) * ancho_barra
+    pdf.set_fill_color(0, 0, 0)
+    pdf.code39(texto_barras, (pdf.w - ancho_codigo) / 2, 34, w=ancho_barra, h=8)
+
+    # Datos de quien receta y del estudiante
+    pdf.set_xy(15, 47)
+    registro = prof.get("registro")
+    direccion = centro.get("direccion")
+    lineas_prof = [(prof["nombre"], True)]
+    if prof.get("rut"):
+        lineas_prof.append((f"RUN: {prof['rut']}", False))
+    lineas_prof.append((f"N° registro Super. Salud: {registro}" if registro else "N° registro Super. Salud: no informado", False))
+    if prof.get("especialidad"):
+        lineas_prof.append((f"Especialidad: {prof['especialidad']}", False))
+    if direccion:
+        lineas_prof.append((f"Dirección: {direccion}", False))
+    lineas_est = [(est["nombre"] or "", True)]
+    if est.get("rut"):
+        lineas_est.append((f"RUT: {est['rut']}", False))
+    if est.get("carrera"):
+        lineas_est.append((f"Carrera: {est['carrera']}", False))
+    _caja_dos_columnas(pdf, "Datos del profesional", lineas_prof, "Datos del estudiante", lineas_est)
+
+    limite = c.get("valida_hasta")
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(*_TINTA)
+    pdf.multi_cell(0, 5, _l1("Fecha límite de uso (inclusive): " + (fecha_corta(limite) if limite else "no registrada en este documento antiguo")), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 7)
+    pdf.set_text_color(*_GRIS)
+    pdf.multi_cell(0, 4, _l1("La duración del tratamiento es independiente. La verificación no registra entregas ni autoriza repeticiones."), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+
+    # Detalle: un bloque de texto por medicamento, como en el modelo
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_text_color(*_TINTA)
+    pdf.cell(0, 6, "Detalle", new_x="LMARGIN", new_y="NEXT")
+    for m in c["medicamentos"]:
+        linea1 = f"Dosis: {m['dosis']} | Frecuencia: {m['frecuencia']} | Período: {m['periodo']} | Vía: {m['via']}"
+        extra = []
+        if m.get("cantidad"):
+            extra.append(f"Cantidad: {m['cantidad']}")
+        if m.get("marca"):
+            extra.append(f"Alternativa comercial: {m['marca']}")
+        if m.get("indicacion"):
+            extra.append(f"Indicaciones: {m['indicacion']}")
+        pdf.set_font("Helvetica", "B", 9.5)
+        alto_nombre = pdf.multi_cell(ancho_util - 6, 5, _l1(m["medicamento"]), dry_run=True, output="HEIGHT")
+        pdf.set_font("Helvetica", "", 8.5)
+        alto_l1 = pdf.multi_cell(ancho_util - 6, 4.5, _l1(linea1), dry_run=True, output="HEIGHT")
+        alto_extra = pdf.multi_cell(ancho_util - 6, 4.5, _l1("\n".join(extra)), dry_run=True, output="HEIGHT") if extra else 0
+        alto = alto_nombre + alto_l1 + alto_extra + 7
+        y0 = pdf.get_y()
+        if y0 + alto > _LIMITE_DETALLE_Y:
+            pdf.set_xy(15, y0)
+            pdf.set_font("Helvetica", "I", 8)
+            pdf.set_text_color(*_GRIS)
+            pdf.cell(ancho_util, 5, "Continúa en la página siguiente", align="R")
+            pdf.add_page()
+            _franja_y_continuacion(pdf, doc.folio)
+            y0 = pdf.get_y()
+        pdf.set_draw_color(226, 232, 240)
+        pdf.rect(15, y0, ancho_util, alto)
+        pdf.set_xy(18, y0 + 2)
+        pdf.set_font("Helvetica", "B", 9.5)
+        pdf.set_text_color(*_TINTA)
+        pdf.multi_cell(ancho_util - 6, 5, _l1(m["medicamento"]), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_x(18)
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.multi_cell(ancho_util - 6, 4.5, _l1(linea1), new_x="LMARGIN", new_y="NEXT")
+        if extra:
+            pdf.set_x(18)
+            pdf.set_text_color(*_GRIS)
+            pdf.multi_cell(ancho_util - 6, 4.5, _l1("\n".join(extra)), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_xy(15, y0 + alto + 3)
+
+    # Verificación al pie de la última hoja
+    y_ver = 232
+    pdf.set_draw_color(226, 232, 240)
+    pdf.rect(15, y_ver, ancho_util, 30)
+    pdf.set_xy(19, y_ver + 4)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(*_TINTA)
+    pdf.cell(0, 5, _l1("Documento electrónico verificable emitido por SESAES"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(19)
+    pdf.set_font("Helvetica", "", 8)
+    pdf.set_text_color(*_GRIS)
+    pdf.multi_cell(ancho_util - 8, 4, _l1(
+        f"Emitido por {prof['nombre']} el {emitido_local.strftime('%d/%m/%Y %H:%M')}. "
+        f"Para verificarlo, escanea el QR o ingresa el código {doc.folio} en la pantalla de validación de SESAES."),
+        new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(19)
+    h = doc.huella_sha256
+    pdf.cell(0, 4, f"Huella SHA-256: {h[:4]}...{h[-4:]}")
+
     # Aviso normativo: SESAES no sustituye el formato oficial de los medicamentos de
     # control legal (estupefacientes y psicotrópicos: receta retenida o receta cheque).
-    if es_receta:
-        pdf.set_xy(15, 284)
-        pdf.set_font("Helvetica", "I", 7)
-        pdf.set_text_color(*_GRIS)
-        pdf.cell(ancho_util, 3.5, _l1("No válido para estupefacientes ni psicotrópicos (receta retenida o receta cheque): requieren su formato oficial."), align="C")
+    pdf.set_xy(15, 284)
+    pdf.set_font("Helvetica", "I", 7)
+    pdf.set_text_color(*_GRIS)
+    pdf.cell(ancho_util, 3.5, _l1("No válido para estupefacientes ni psicotrópicos (receta retenida o receta cheque): requieren su formato oficial."), align="C")
 
     if doc.estado == ESTADO_ANULADO:
         with pdf.rotation(40, pdf.w / 2, 140):

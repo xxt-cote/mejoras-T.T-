@@ -214,4 +214,34 @@ describe('Edición de contacto del profesional', () => {
     c.guardarContactoProfesional();
     expect(emit).not.toHaveBeenCalled();
   });
+
+  it('valida y emite el N° de registro (solo dígitos, máximo 10; vacío lo quita)', () => {
+    const c = new AdminProfesionalesComponent();
+    c.puedeGestionarProfesionales = true;
+    c.abrirModalAcciones({ id: 7, nombre: 'Profesional', duracion_min: 60, estado: 'activo', correo: 'original@utem.cl', registro_profesional: '86178' });
+    expect(c.profSeleccionado.nuevoRegistro).toBe('86178');
+    const emit = vi.spyOn(c.cambiarContacto, 'emit');
+    c.profSeleccionado.nuevoRegistro = '86A78';
+    c.guardarContactoProfesional();
+    expect(emit).not.toHaveBeenCalled();
+    c.profSeleccionado.nuevoRegistro = '12345678901';
+    c.guardarContactoProfesional();
+    expect(emit).not.toHaveBeenCalled();
+    c.profSeleccionado.nuevoRegistro = ' 90123 ';
+    c.guardarContactoProfesional();
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ registro: '90123' }));
+    emit.mockClear();
+    c.profSeleccionado.nuevoRegistro = '';
+    c.guardarContactoProfesional();
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ registro: '' }));
+  });
+
+  it('en el alta rechaza un N° de registro inválido y envía null cuando va vacío', () => {
+    const c = new AdminProfesionalesComponent();
+    c.puedeGestionarProfesionales = true;
+    expect(c.registroValido('')).toBe(true);
+    expect(c.registroValido('86178')).toBe(true);
+    expect(c.registroValido('8617 8')).toBe(false);
+    expect(c.registroValido('abc')).toBe(false);
+  });
 });

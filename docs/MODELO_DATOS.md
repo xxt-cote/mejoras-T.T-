@@ -593,6 +593,7 @@ Restricciones adicionales:
 | estado               | VARCHAR         | —               | Sí       | Aplicación: activo |
 | correo               | VARCHAR         | —               | Sí       | —                  |
 | rut                  | VARCHAR         | —               | Sí       | —                  |
+| registro_profesional | VARCHAR(10)     | —               | Sí       | — (revisión d6e8f0a1b345) |
 | foto_url             | VARCHAR         | —               | Sí       | —                  |
 | hora_almuerzo_inicio | VARCHAR         | —               | Sí       | —                  |
 | hora_almuerzo_fin    | VARCHAR         | —               | Sí       | —                  |
