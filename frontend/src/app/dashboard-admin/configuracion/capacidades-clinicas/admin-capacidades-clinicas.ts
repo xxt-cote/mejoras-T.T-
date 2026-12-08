@@ -11,8 +11,9 @@ export interface CapacidadCatalogo {
 
 export interface EspecialidadCapacidades {
   clave: string; nombre: string; profesionales: number;
-  incluidas: string[];      // las trae la especialidad de fábrica: no se editan
-  capacidades: string[];    // incluidas + autorizaciones adicionales
+  incluidas: string[];      // las trae la especialidad de fábrica (punto de partida; se pueden retirar)
+  retiradas?: string[];     // de fábrica, pero retiradas por el superadmin
+  capacidades: string[];    // lo que puede hacer hoy: de fábrica menos retiradas, más adicionales
 }
 
 interface FilaEditable extends EspecialidadCapacidades {
@@ -23,11 +24,11 @@ interface FilaEditable extends EspecialidadCapacidades {
 }
 
 /**
- * Pestaña "Capacidades clínicas" de Configuración. Cada especialidad trae de
- * fábrica lo propio de su profesión (un médico receta sin pedir permiso): eso
- * se muestra como "incluida" y no se edita. Aquí se otorgan las AUTORIZACIONES
- * ADICIONALES y supervisadas (por ejemplo, enfermería). Requiere el permiso
- * configuracion.gestionar; el backend lo vuelve a exigir en cada llamada.
+ * Pestaña "Capacidades clínicas" de Configuración. Cada especialidad parte con
+ * lo propio de su profesión (un médico receta sin pedir permiso), pero todo es
+ * editable: se agregan autorizaciones (por ejemplo, enfermería) y se retira lo
+ * que la especialidad traía. Requiere el permiso configuracion.gestionar; el
+ * backend lo vuelve a exigir en cada llamada.
  */
 @Component({
   selector: 'app-admin-capacidades-clinicas',
@@ -77,8 +78,10 @@ export class AdminCapacidadesClinicasComponent implements OnInit {
 
   deFabrica(f: FilaEditable, valor: string): boolean { return f.incluidas.includes(valor); }
 
+  /** Venía de fábrica y está desmarcada: quedará retirada al guardar. */
+  retirada(f: FilaEditable, valor: string): boolean { return this.deFabrica(f, valor) && !f.seleccion.has(valor); }
+
   alternar(f: FilaEditable, valor: string): void {
-    if (this.deFabrica(f, valor)) return;     // lo propio de la profesión no se retira
     if (f.seleccion.has(valor)) f.seleccion.delete(valor); else f.seleccion.add(valor);
     f.mensaje = '';
     f.error = '';

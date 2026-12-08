@@ -8,7 +8,6 @@ import { AdminCapacidadesClinicasComponent } from './capacidades-clinicas/admin-
 export type ConfigTab =
   | 'general'
   | 'citas'
-  | 'horarios'
   | 'usuarios'
   | 'capacidades'
   | 'seguridad';
@@ -31,13 +30,6 @@ export class AdminConfiguracionComponent {
   @Input() configCitas: any = {};
   @Input() guardandoConfigCitas = false;
 
-  @Input() diasCerrados: any[] = [];
-  @Input() nuevoDiaCerrado: { fecha: string; motivo: string } = {
-    fecha: '',
-    motivo: ''
-  };
-  @Input() creandoDiaCerrado = false;
-  @Input() hoyISO = '';
 
   @Input() usuariosDelSistema: any[] = [];
 
@@ -97,7 +89,6 @@ export class AdminConfiguracionComponent {
 
   @Input() puedeConfigGeneral = false;
   @Input() puedeConfigCitas = false;
-  @Input() puedeConfigHorarios = false;
   @Input() puedeConfigUsuarios = false;
   @Input() puedeConfigCapacidades = false;
   @Input() puedeVerAuditoria = false;
@@ -107,10 +98,6 @@ export class AdminConfiguracionComponent {
   @Output() guardarInfoCentro = new EventEmitter<void>();
 
   @Output() guardarConfiguracionCitas = new EventEmitter<void>();
-
-  @Output() crearDiaCerrado = new EventEmitter<void>();
-  @Output() verCitasDiaCerrado = new EventEmitter<any>();
-  @Output() reabrirDiaCerrado = new EventEmitter<any>();
 
   @Output() cargarAuditoria = new EventEmitter<void>();
   @Output() exportarAuditoriaExcel = new EventEmitter<void>();

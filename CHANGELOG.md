@@ -6,6 +6,11 @@ No se asigna una versión de release que todavía no ha sido publicada.
 
 ## Sin publicar — feriados y avisos de ausencias, 05-12-2026
 
+### Cambiado
+
+- Capacidades clínicas: el superadmin ya puede retirar de una especialidad lo que trae de fábrica (por ejemplo, la receta) además de agregar autorizaciones. Lo retirado queda como regla inactiva, aparece como «Retirada» en la pantalla y deja registro en auditoría. Sin migración.
+- Cierres del centro: se quitó el formulario antiguo de «Días en que el centro no atiende» (un día a la vez) de Configuración, junto con su pestaña «Horarios». Queda solo «Cierres del centro» en el menú, que sirve para un día o un rango. La agenda actualiza sus días cerrados al abrirse.
+
 ### Agregado
 
 - Receta rediseñada según el modelo sugerido por el jefe de proyecto: encabezado con folio, fecha de emisión, código de barras y QR con código verificador; bloques de profesional y estudiante; detalle por medicamento; verificación al pie. Muestra el N° de registro del profesional (Superintendencia de Salud) y la dirección del centro, y no declara firma electrónica avanzada. Las recetas ya emitidas siguen renderizando.

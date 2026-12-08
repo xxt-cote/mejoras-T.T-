@@ -1,7 +1,6 @@
 <div class="config-tabs">
           <button class="config-tab" *ngIf="puedeConfigGeneral" [class.active]="configTabActiva==='general'" (click)="cambiarTab('general')"><span class="material-symbols-outlined config-tab-icon">settings</span> General</button>
           <button class="config-tab" *ngIf="puedeConfigCitas" [class.active]="configTabActiva==='citas'" (click)="cambiarTab('citas')"><span class="material-symbols-outlined config-tab-icon">event_note</span> Citas</button>
-          <button class="config-tab" *ngIf="puedeConfigHorarios" [class.active]="configTabActiva==='horarios'" (click)="cambiarTab('horarios')"><span class="material-symbols-outlined config-tab-icon">schedule</span> Horarios</button>
           <button class="config-tab" *ngIf="puedeConfigUsuarios" [class.active]="configTabActiva==='usuarios'" (click)="cambiarTab('usuarios')"><span class="material-symbols-outlined config-tab-icon">group</span> Usuarios y roles</button>
           <button class="config-tab" *ngIf="puedeConfigCapacidades" [class.active]="configTabActiva==='capacidades'" (click)="cambiarTab('capacidades')"><span class="material-symbols-outlined config-tab-icon">medical_services</span> Capacidades clínicas</button>
           <button class="config-tab" *ngIf="puedeVerAuditoria" [class.active]="configTabActiva==='seguridad'" (click)="cambiarTab('seguridad')"><span class="material-symbols-outlined config-tab-icon">shield</span> Seguridad</button>
@@ -63,53 +62,6 @@
                 {{ guardandoConfigCitas ? 'Guardando...' : 'Guardar cambios' }}
               </button>
             </div>
-          </div>
-        </div>
-
-        <!-- TAB HORARIOS -->
-        <div class="config-nueva-layout" *ngIf="configTabActiva==='horarios' && puedeConfigHorarios">
-          <div class="card config-card">
-            <div class="card-header">
-              <h3 class="card-title">Días en que el centro no atiende</h3>
-            </div>
-            <p class="card-desc">
-              A diferencia de un feriado normal (que solo se marca visualmente), un día cerrado
-              bloquea por completo el agendamiento para cualquier profesional. Las citas que ya
-              existieran ese día se cancelan y se notifica automáticamente a los estudiantes.
-            </p>
-
-            <div class="form-grid">
-              <div class="campo-grupo">
-                <label>Fecha a cerrar</label>
-                <input type="date" [(ngModel)]="nuevoDiaCerrado.fecha" [min]="hoyISO" />
-              </div>
-              <div class="campo-grupo" style="grid-column: 1 / -1">
-                <label>Motivo</label>
-                <input type="text" [(ngModel)]="nuevoDiaCerrado.motivo" placeholder="Ej: Feriado irrenunciable, aniversario UTEM…" />
-              </div>
-            </div>
-            <div class="perfil-acciones-edicion">
-              <button class="btn-guardar-config" [disabled]="!nuevoDiaCerrado.fecha || !nuevoDiaCerrado.motivo || creandoDiaCerrado" (click)="crearDiaCerrado.emit()">
-                {{ creandoDiaCerrado ? 'Cerrando día...' : '' }}<span class="material-symbols-outlined config-btn-icon" *ngIf="!creandoDiaCerrado">lock</span><ng-container *ngIf="!creandoDiaCerrado"> Cerrar este día</ng-container>
-              </button>
-            </div>
-
-            <table class="admin-tabla" style="margin-top: 18px;" *ngIf="diasCerrados.length > 0">
-              <thead>
-                <tr><th>Fecha</th><th>Motivo</th><th></th></tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let d of diasCerrados">
-                  <td><strong>{{ d.fecha }}</strong></td>
-                  <td>{{ d.motivo }}</td>
-                  <td style="text-align: right; white-space: nowrap;">
-                    <button class="btn-editar-perfil" style="padding: 5px 12px; font-size: 12px;" (click)="verCitasDiaCerrado.emit(d)">Ver citas canceladas</button>
-                    <button class="btn-eliminar-todo-auditoria" style="padding: 5px 12px; font-size: 12px; margin-left: 6px;" (click)="reabrirDiaCerrado.emit(d)">Reabrir</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <p class="tabla-vacia" *ngIf="diasCerrados.length === 0">No hay días cerrados programados.</p>
           </div>
         </div>
 
