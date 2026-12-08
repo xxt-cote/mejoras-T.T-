@@ -49,6 +49,7 @@ def _prof(id_, nombre, especialidad):
         estado="activo",
         correo=f"prof{id_}@utem.cl",
         rut=None,
+        registro_profesional=None,
         usuario_id=None,
         horario_inicio="08:00",
         horario_fin="18:00",

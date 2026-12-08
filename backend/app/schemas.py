@@ -223,6 +223,7 @@ class ProfesionalCreate(BaseModel):
     duracion_min: Optional[int] = 45
     correo:       Optional[str] = None
     rut:          Optional[str] = None
+    registro_profesional: Optional[str] = Field(default=None, pattern=r"^[0-9]{0,10}$")  # solo dígitos; "" = sin registro
     password:     Optional[str] = None  # Obligatoria al crear: validación de política en el router, sin fallback.
     color_identificador: Optional[str] = None  # hex de COLORES_PERMITIDOS, o null = sin color propio (usa fallback visual). Validado en el router (ver admin.py) para responder 400, no aquí.
 
@@ -236,6 +237,7 @@ class ProfesionalUpdate(BaseModel):
     duracion_min: Optional[int] = None
     correo:       Optional[str] = Field(default=None, pattern=r"^[a-zA-Z0-9._%+\-]+@utem\.cl$")
     rut:          Optional[str] = None
+    registro_profesional: Optional[str] = Field(default=None, pattern=r"^[0-9]{0,10}$")  # solo dígitos; "" = sin registro
     estado:       Optional[str] = None
     hora_almuerzo_inicio: Optional[str] = None 
     color_identificador: Optional[str] = None  # ídem: validado en el router, no acá.
@@ -256,6 +258,7 @@ class ProfesionalOut(BaseModel):
     estado:       Optional[str] = "activo"
     correo:       Optional[str] = None
     rut:          Optional[str] = None
+    registro_profesional: Optional[str] = None
     usuario_id:   Optional[int] = None
     hora_almuerzo_inicio: Optional[str] = None  
     hora_almuerzo_fin:    Optional[str] = None

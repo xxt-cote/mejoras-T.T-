@@ -8,6 +8,9 @@ No se asigna una versión de release que todavía no ha sido publicada.
 
 ### Agregado
 
+- Receta rediseñada según el modelo sugerido por el jefe de proyecto: encabezado con folio, fecha de emisión, código de barras y QR con código verificador; bloques de profesional y estudiante; detalle por medicamento; verificación al pie. Muestra el N° de registro del profesional (Superintendencia de Salud) y la dirección del centro, y no declara firma electrónica avanzada. Las recetas ya emitidas siguen renderizando.
+- Campo «N° de registro» del profesional (solo dígitos, máximo 10) en el alta y la edición del superadmin. Migración Alembic `d6e8f0a1b345` (columna `profesional.registro_profesional`).
+
 - Calendario de feriados de Chile 2026 y 2027 cargado al arrancar. Solo se siembra un año que no tiene ningún feriado, así que no pisa lo que el equipo agregue o quite. Sin él, el 1 de enero contaba como día hábil.
 - Avisos a la administración: una solicitud nueva, una licencia médica registrada y la anulación de una ausencia aprobada notifican en pantalla y por correo (cola en segundo plano) al superadmin y a los administradores con `ausencias.resolver` cuyo alcance cubre la especialidad del solicitante. Quien anula no se avisa a sí mismo y el aviso nunca incluye el motivo.
 

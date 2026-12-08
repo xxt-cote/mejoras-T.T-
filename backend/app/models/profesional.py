@@ -18,6 +18,7 @@ class Profesional(Base):
     estado = Column(String, default="activo")
     correo = Column(String, nullable=True)
     rut = Column(String, nullable=True)
+    registro_profesional = Column(String(10), nullable=True)  # N° de registro en la Superintendencia de Salud; solo dígitos. Aparece en la receta.
     foto_url = Column(String, nullable=True)
     hora_almuerzo_inicio = Column(String, nullable=True)
     hora_almuerzo_fin = Column(String, nullable=True)

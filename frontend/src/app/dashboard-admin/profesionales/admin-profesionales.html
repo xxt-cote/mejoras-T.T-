@@ -111,6 +111,11 @@
                      (input)="onRutChange()" [class.input-error]="!rutValido" />
               <span class="campo-error" *ngIf="!rutValido">RUT inválido</span>
             </div>
+            <div class="campo-grupo">
+              <label for="nuevo-registro-prof">N° de registro Superintendencia de Salud (opcional)</label>
+              <input id="nuevo-registro-prof" [(ngModel)]="profNuevoDatos.registro_profesional" inputmode="numeric" maxlength="10" placeholder="Ej.: 86178" />
+              <span class="campo-error" *ngIf="!registroValido(profNuevoDatos.registro_profesional)">Solo dígitos, máximo 10</span>
+            </div>
             <!-- Color identificador del calendario -->
             <div class="campo-grupo">
               <label for="prof-password">Contraseña inicial *</label>
@@ -184,6 +189,7 @@
             </div>
             <div class="conf-row"><span class="conf-label">Correo</span><span class="conf-val">{{ profNuevoDatos.correo }}</span></div>
             <div class="conf-row"><span class="conf-label">RUT</span><span class="conf-val">{{ profNuevoDatos.rut || '—' }}</span></div>
+            <div class="conf-row"><span class="conf-label">N° de registro</span><span class="conf-val">{{ profNuevoDatos.registro_profesional || '—' }}</span></div>
             <div class="conf-row"><span class="conf-label">Duración atención</span><span class="conf-val">{{ duracionEnMinutos }} minutos</span></div>
             <div class="conf-row"><span class="conf-label">Estado</span><span class="conf-val"><span class="estado-badge activo">Activo</span></span></div>
             <div class="conf-row"><span class="conf-label">Contraseña inicial</span><span class="conf-val">Configurada por el administrador; no se muestra.</span></div>
@@ -234,6 +240,10 @@
               <div class="dato-row">
                 <span class="material-symbols-outlined dato-icono">fingerprint</span>
                 <div class="campo-grupo"><label class="dato-label" for="editar-rut-prof">RUT</label><input id="editar-rut-prof" [(ngModel)]="profSeleccionado.nuevoRut" placeholder="12.345.678-5" /></div>
+              </div>
+              <div class="dato-row">
+                <span class="material-symbols-outlined dato-icono">badge</span>
+                <div class="campo-grupo"><label class="dato-label" for="editar-registro-prof">N° de registro (Superintendencia de Salud)</label><input id="editar-registro-prof" [(ngModel)]="profSeleccionado.nuevoRegistro" inputmode="numeric" maxlength="10" placeholder="Ej.: 86178" /></div>
               </div>
               <div class="dato-row">
                 <span class="material-symbols-outlined dato-icono">medical_services</span>
