@@ -47,3 +47,7 @@ backend/gen_hash.py
 
 # Plantilla pública de Docker; .env.docker permanece privado.
 !.env.docker.example
+
+*.patch
+*.diff
+*.zip
