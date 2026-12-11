@@ -355,27 +355,6 @@
           </div>
         </div>
 
-        <!-- REQUIERE TU ATENCIÓN -->
-        <div class="inicio-requiere-prof">
-          <span class="inicio-requiere-titulo-prof"><span class="material-symbols-outlined" aria-hidden="true">warning</span> Requiere tu atención</span>
-          <button type="button" class="inicio-requiere-item-prof verde" (click)="navegarA('solicitudes')">
-            <span class="inicio-requiere-icono-prof"><span class="material-symbols-outlined" aria-hidden="true">mail</span></span>
-            <span><strong>{{ solicitudesPendientesTotal }} solicitud{{ solicitudesPendientesTotal === 1 ? '' : 'es' }} pendiente{{ solicitudesPendientesTotal === 1 ? '' : 's' }}</strong><small>Revisa y gestiona nuevas solicitudes</small></span>
-            <span class="material-symbols-outlined inicio-kpi-flecha-prof" aria-hidden="true">chevron_right</span>
-          </button>
-          <button type="button" class="inicio-requiere-item-prof rojo" (click)="irAFichasSinCompletar()">
-            <span class="inicio-requiere-icono-prof rojo"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
-            <span><strong>{{ fichasSinCompletarCount }} registro{{ fichasSinCompletarCount === 1 ? '' : 's' }} incompleto{{ fichasSinCompletarCount === 1 ? '' : 's' }}</strong><small>Completa fichas clínicas</small></span>
-            <span class="material-symbols-outlined inicio-kpi-flecha-prof" aria-hidden="true">chevron_right</span>
-          </button>
-          <button type="button" class="inicio-requiere-item-prof verde" (click)="navegarA('horario')">
-            <span class="inicio-requiere-icono-prof"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
-            <span><strong>{{ proximasSemana.length }} cita{{ proximasSemana.length === 1 ? '' : 's' }} próxima{{ proximasSemana.length === 1 ? '' : 's' }}</strong><small>Atenciones de los próximos días</small></span>
-            <span class="material-symbols-outlined inicio-kpi-flecha-prof" aria-hidden="true">chevron_right</span>
-          </button>
-          <button type="button" class="inicio-requiere-todo-prof" (click)="navegarA('solicitudes')">Revisar todo <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
-        </div>
-
       </div>
       <!-- ══ MI AGENDA ══ -->
       <!-- ══ MI HORARIO (agenda semanal + solicitud de horario por bloques) ══ -->
@@ -1067,52 +1046,13 @@
             </div>
           </div>
 
-          <!-- Cambiar contraseña -->
-          <app-mi-firma [profId]="profDbId" [nombreSugerido]="perfil.nombre || ''"></app-mi-firma>
-
+          <!-- Seguridad -->
           <div class="card-prof">
             <div class="card-header-prof">
-              <h3 class="card-title-prof">Cambiar Contraseña</h3>
-              <button class="btn-editar-perfil" *ngIf="!passwordEnEdicion" (click)="habilitarEdicionPassword()"><span class="material-symbols-outlined icono-inline" aria-hidden="true">edit</span> Editar</button>
+              <h3 class="card-title-prof">Seguridad</h3>
+              <button class="btn-editar-perfil" (click)="abrirModalPassword()"><span class="material-symbols-outlined icono-inline" aria-hidden="true">lock</span> Cambiar contraseña</button>
             </div>
-
-            <div class="campo-grupo-prof">
-              <label>Contraseña actual</label>
-              <div class="password-wrap-prof">
-                <input [type]="mostrarContrasenaActual ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_actual" [disabled]="!passwordEnEdicion" placeholder="••••••" />
-                <button class="btn-ojo-prof" (click)="mostrarContrasenaActual = !mostrarContrasenaActual" type="button">
-                  <span *ngIf="mostrarContrasenaActual" class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                  <span *ngIf="!mostrarContrasenaActual" class="material-symbols-outlined" aria-hidden="true">visibility_off</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="campo-grupo-prof">
-              <label>Nueva contraseña</label>
-              <div class="password-wrap-prof">
-                <input [type]="mostrarContrasenaaNueva ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_nueva" [disabled]="!passwordEnEdicion" placeholder="••••••" />
-                <button class="btn-ojo-prof" (click)="mostrarContrasenaaNueva = !mostrarContrasenaaNueva" type="button">
-                  <span *ngIf="mostrarContrasenaaNueva" class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                  <span *ngIf="!mostrarContrasenaaNueva" class="material-symbols-outlined" aria-hidden="true">visibility_off</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="campo-grupo-prof">
-              <label>Confirmar nueva contraseña</label>
-              <div class="password-wrap-prof">
-                <input [type]="mostrarContrasenaConf ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_conf" [disabled]="!passwordEnEdicion" placeholder="••••••" />
-                <button class="btn-ojo-prof" (click)="mostrarContrasenaConf = !mostrarContrasenaConf" type="button">
-                  <span *ngIf="mostrarContrasenaConf" class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                  <span *ngIf="!mostrarContrasenaConf" class="material-symbols-outlined" aria-hidden="true">visibility_off</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="perfil-acciones-edicion" *ngIf="passwordEnEdicion">
-              <button class="btn-cancelar-modal-prof" (click)="cancelarEdicionPassword()">Cancelar</button>
-              <button class="btn-guardar-prof" [disabled]="!passwordModificada" (click)="cambiarPassword()">Cambiar contraseña</button>
-            </div>
+            <p class="perfil-ayuda-prof">Cambiar tu contraseña cierra las demás sesiones abiertas de tu cuenta.</p>
           </div>
         </div>
       </div>
@@ -1137,6 +1077,13 @@
   (recortada)="onFotoRecortada($event)"
   (cancelado)="imagenParaRecortar = null">
 </app-photo-cropper>
+
+<app-cambiar-password-modal *ngIf="modalPasswordAbierto"
+  [guardando]="guardandoPassword"
+  [error]="errorPassword"
+  (cerrar)="cerrarModalPassword()"
+  (confirmar)="cambiarPassword($event)">
+</app-cambiar-password-modal>
 
 <app-photo-viewer *ngIf="verFotoAmpliada && perfil.foto_url"
   [imagenSrc]="perfil.foto_url"

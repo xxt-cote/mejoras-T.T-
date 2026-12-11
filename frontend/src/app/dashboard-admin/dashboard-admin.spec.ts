@@ -160,7 +160,7 @@ function crearShellConPerfil(opciones: {
       }
       if (url.includes('cambiar-password')) {
         if (opciones.patchPasswordError) return throwError(() => opciones.patchPasswordError);
-        return of({ message: 'Contraseña actualizada correctamente' });
+        return of({ message: 'Contraseña actualizada correctamente', access_token: 'token-renovado' });
       }
       return of({});
     })
@@ -194,150 +194,78 @@ describe('DashboardAdminComponent — Mi Perfil sobre Usuario (SA-1.2)', () => {
     expect(component.usuarioPerfil.nombre).toBe('Admin SESAES');
   });
 
-  // ── 2. Contraseñas nuevas no coinciden -> CERO requests ────────────
-  it('contraseña nueva y confirmación distintas -> no dispara ningún PATCH (ni perfil ni contraseña)', () => {
-    const { component, patchCalls } = crearShellConPerfil();
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: 'otra-distinta'
-    });
-
-    expect(patchCalls.length).toBe(0);
-    expect(component.mensajeError).toBe('Las contraseñas nuevas no coinciden.');
-  });
-
-  // ── 2.1 a 2.4. SA-1.2 v3 — estados incompletos de contraseña ───────
-  // Regla: si CUALQUIERA de los tres campos de contraseña tiene
-  // contenido, se exigen los tres. Falta cualquiera -> CERO requests.
-  it('solo contraseña actual -> 0 PATCH, "Completa todos los campos de contraseña."', () => {
-    const { component, patchCalls } = crearShellConPerfil();
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: '', contrasena_conf: ''
-    });
-
-    expect(patchCalls.length).toBe(0);
-    expect(component.mensajeError).toBe('Completa todos los campos de contraseña.');
-  });
-
-  it('solo nueva + confirmación (sin actual) -> 0 PATCH, "Completa todos los campos de contraseña."', () => {
-    const { component, patchCalls } = crearShellConPerfil();
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: '', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva123'
-    });
-
-    expect(patchCalls.length).toBe(0);
-    expect(component.mensajeError).toBe('Completa todos los campos de contraseña.');
-  });
-
-  it('nueva sin confirmación -> 0 PATCH, "Completa todos los campos de contraseña."', () => {
-    const { component, patchCalls } = crearShellConPerfil();
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: ''
-    });
-
-    expect(patchCalls.length).toBe(0);
-    expect(component.mensajeError).toBe('Completa todos los campos de contraseña.');
-  });
-
-  it('los tres completos pero no coinciden -> 0 PATCH, "Las contraseñas nuevas no coinciden."', () => {
-    const { component, patchCalls } = crearShellConPerfil();
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva456'
-    });
-
-    expect(patchCalls.length).toBe(0);
-    expect(component.mensajeError).toBe('Las contraseñas nuevas no coinciden.');
-  });
-
-  it('los tres completos y coinciden -> flujo normal (2 PATCH, perfil + contraseña)', () => {
+  // ── 2. Guardar el perfil (nombre, teléfono, foto) ─────────────────
+  it('guardar el perfil hace un solo PATCH a /usuarios/me y no toca la contraseña', () => {
     const { component, patchCalls } = crearShellConPerfil({
       patchUsuarioMeResponse: { id: 7, nombre: 'Nuevo Nombre', correo: 'admin@utem.cl', telefono: '+56911111111', foto_url: null, rol: 'admin', activo: true }
     });
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva123'
-    });
+    component.onGuardarPerfilAdmin({ nombre: 'Nuevo Nombre', telefono: '+56911111111' });
 
-    expect(patchCalls.length).toBe(2);
+    expect(patchCalls.length).toBe(1);
     expect(patchCalls[0].url).toContain('/usuarios/me');
-    expect(patchCalls[1].url).toContain('cambiar-password');
-    expect(component.mensajeExito).toBe('Perfil y contraseña actualizados correctamente.');
+    expect(patchCalls[0].body).toEqual({ nombre: 'Nuevo Nombre', telefono: '+56911111111' });
+    expect(component.mensajeExito).toBe('Perfil actualizado correctamente.');
   });
 
-  // ── 3. Perfil falla -> nunca se intenta el cambio de contraseña ────
-  it('si PATCH /usuarios/me falla, no se intenta PATCH de contraseña aunque se haya solicitado', () => {
+  it('si PATCH /usuarios/me falla, informa el error y no deja un éxito a medias', () => {
     const { component, patchCalls } = crearShellConPerfil({
       patchUsuarioMeError: { error: { detail: 'boom' } }
     });
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva123'
-    });
+    component.onGuardarPerfilAdmin({ nombre: 'Nuevo Nombre', telefono: '+56911111111' });
 
     expect(patchCalls.length).toBe(1);
-    expect(patchCalls[0].url).toContain('/usuarios/me');
     expect(component.mensajeError).toBe('No se pudo actualizar el perfil.');
+    expect(component.mensajeExito).toBe('');
   });
 
-  // ── 4. Perfil OK, sin cambio de contraseña -> mensaje "Perfil actualizado" ──
-  it('perfil OK sin cambio de contraseña -> mensaje "Perfil actualizado correctamente."', () => {
-    const { component, patchCalls } = crearShellConPerfil({
-      patchUsuarioMeResponse: { id: 7, nombre: 'Nuevo Nombre', correo: 'admin@utem.cl', telefono: '+56911111111', foto_url: null, rol: 'admin', activo: true }
-    });
+  // ── 3. Cambio de contraseña con el modal compartido ────────────────
+  it('abrir el modal limpia el error anterior y cerrarlo lo oculta', () => {
+    const { component } = crearShellConPerfil();
+    component.errorPasswordAdmin = 'error viejo';
+    component.abrirModalPasswordAdmin();
+    expect(component.modalPasswordAdminAbierto).toBe(true);
+    expect(component.errorPasswordAdmin).toBe('');
+    component.cerrarModalPasswordAdmin();
+    expect(component.modalPasswordAdminAbierto).toBe(false);
+  });
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: '', contrasena_nueva: '', contrasena_conf: ''
-    });
+  it('cambiar la contraseña hace un solo PATCH, cierra el modal y guarda el token renovado', () => {
+    sessionStorage.setItem('access_token', 'token-viejo');
+    const { component, patchCalls } = crearShellConPerfil();
+    component.abrirModalPasswordAdmin();
+
+    component.cambiarPasswordAdmin({ actual: 'Actual#Clave1', nueva: 'Nueva#Clave9' });
 
     expect(patchCalls.length).toBe(1);
-    expect(component.mensajeExito).toBe('Perfil actualizado correctamente.');
+    expect(patchCalls[0].url).toContain('cambiar-password');
+    expect(patchCalls[0].body).toEqual({ contrasena_actual: 'Actual#Clave1', contrasena_nueva: 'Nueva#Clave9' });
+    expect(component.modalPasswordAdminAbierto).toBe(false);
+    expect(component.guardandoPasswordAdmin).toBe(false);
+    expect(component.mensajeExito).toBe('Contraseña actualizada correctamente.');
+    expect(sessionStorage.getItem('access_token')).toBe('token-renovado');
   });
 
-  // ── 5. Perfil OK + contraseña OK -> mensaje conjunto ───────────────
-  it('perfil OK + contraseña OK -> mensaje "Perfil y contraseña actualizados correctamente."', () => {
-    const { component, patchCalls } = crearShellConPerfil({
-      patchUsuarioMeResponse: { id: 7, nombre: 'Nuevo Nombre', correo: 'admin@utem.cl', telefono: '+56911111111', foto_url: null, rol: 'admin', activo: true }
-    });
+  it('si el servidor rechaza la contraseña, el modal sigue abierto con el motivo y el token no cambia', () => {
+    sessionStorage.setItem('access_token', 'token-viejo');
+    const { component } = crearShellConPerfil({ patchPasswordError: { error: { detail: 'Contraseña actual incorrecta' } } });
+    component.abrirModalPasswordAdmin();
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'actual123', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva123'
-    });
+    component.cambiarPasswordAdmin({ actual: 'mala', nueva: 'Nueva#Clave9' });
 
-    expect(patchCalls.length).toBe(2);
-    expect(patchCalls[0].url).toContain('/usuarios/me');
-    expect(patchCalls[1].url).toContain('cambiar-password');
-    expect(component.mensajeExito).toBe('Perfil y contraseña actualizados correctamente.');
+    expect(component.modalPasswordAdminAbierto).toBe(true);
+    expect(component.errorPasswordAdmin).toBe('Contraseña actual incorrecta');
+    expect(component.guardandoPasswordAdmin).toBe(false);
+    expect(component.mensajeExito).toBe('');
+    expect(sessionStorage.getItem('access_token')).toBe('token-viejo');
   });
 
-  // ── 6. Perfil OK + contraseña falla -> mensaje parcial, nunca "ambos OK" ──
-  it('perfil OK + contraseña falla -> informa que el perfil sí se guardó y la contraseña no cambió', () => {
-    const { component, patchCalls } = crearShellConPerfil({
-      patchUsuarioMeResponse: { id: 7, nombre: 'Nuevo Nombre', correo: 'admin@utem.cl', telefono: '+56911111111', foto_url: null, rol: 'admin', activo: true },
-      patchPasswordError: { error: { detail: 'Contraseña actual incorrecta' } }
-    });
-
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '+56911111111',
-      contrasena_actual: 'mala', contrasena_nueva: 'nueva123', contrasena_conf: 'nueva123'
-    });
-
-    expect(patchCalls.length).toBe(2);
-    expect(component.mensajeExito).toBe(''); // nunca afirma éxito conjunto
-    expect(component.mensajeError).toContain('Perfil actualizado');
-    expect(component.mensajeError).toContain('contraseña no se pudo cambiar');
+  it('un segundo envío mientras se guarda no repite el PATCH', () => {
+    const { component, patchCalls } = crearShellConPerfil();
+    component.guardandoPasswordAdmin = true;
+    component.cambiarPasswordAdmin({ actual: 'Actual#Clave1', nueva: 'Nueva#Clave9' });
+    expect(patchCalls.length).toBe(0);
   });
 
   // ── 7. actualizarIdentidadSesion se llama tras perfil OK ───────────
@@ -346,10 +274,7 @@ describe('DashboardAdminComponent — Mi Perfil sobre Usuario (SA-1.2)', () => {
       patchUsuarioMeResponse: { id: 7, nombre: 'Nuevo Nombre', correo: 'admin@utem.cl', telefono: null, foto_url: 'data:image/png;base64,ABC', rol: 'admin', activo: true }
     });
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nuevo Nombre', telefono: '',
-      contrasena_actual: '', contrasena_nueva: '', contrasena_conf: ''
-    });
+    component.onGuardarPerfilAdmin({ nombre: 'Nuevo Nombre', telefono: '' });
 
     expect(actualizarIdentidadSesion).toHaveBeenCalledWith({
       nombre: 'Nuevo Nombre',
@@ -367,25 +292,19 @@ describe('DashboardAdminComponent — Mi Perfil sobre Usuario (SA-1.2)', () => {
     expect(component.nombreUsuario).toBe('Nombre Viejo');
     expect(component.fotoUsuarioUrl).toBeNull();
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'Nombre Actualizado', telefono: '',
-      contrasena_actual: '', contrasena_nueva: '', contrasena_conf: ''
-    });
+    component.onGuardarPerfilAdmin({ nombre: 'Nombre Actualizado', telefono: '' });
 
     expect(component.nombreUsuario).toBe('Nombre Actualizado');
     expect(component.fotoUsuarioUrl).toBe('https://cdn.sesaes.cl/nueva.jpg');
   });
 
-  // ── 9. Sin cambio de contraseña -> nunca se dispara cambiar-password ──
-  it('sin contrasena_nueva, nunca dispara PATCH /configuracion-centro/cambiar-password', () => {
+  // ── 9. Guardar el perfil nunca dispara el cambio de contraseña ──
+  it('guardar el perfil nunca dispara PATCH /configuracion-centro/cambiar-password', () => {
     const { component, patchCalls } = crearShellConPerfil({
       patchUsuarioMeResponse: { id: 7, nombre: 'X', correo: 'admin@utem.cl', telefono: null, foto_url: null, rol: 'admin', activo: true }
     });
 
-    component.onGuardarPerfilAdmin({
-      nombre: 'X', telefono: '',
-      contrasena_actual: '', contrasena_nueva: '', contrasena_conf: ''
-    });
+    component.onGuardarPerfilAdmin({ nombre: 'X', telefono: '' });
 
     expect(patchCalls.some(c => c.url.includes('cambiar-password'))).toBe(false);
   });

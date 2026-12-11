@@ -84,10 +84,6 @@ erDiagram
     especialidad_capability {
         int id PK
     }
-    firma_profesional {
-        int id PK
-        int profesional_id FK
-    }
     historial_estado_profesional {
         int id PK
         int profesional_id FK
@@ -147,7 +143,6 @@ erDiagram
     cita ||--o{ documento_clinico : "cita_id"
     profesional ||--o{ documento_clinico : "profesional_id"
     usuario ||--o{ documento_clinico : "estudiante_id"
-    profesional ||--o| firma_profesional : "profesional_id"
     profesional o|--o{ historial_estado_profesional : "profesional_id"
     usuario o|--o{ historial_estado_profesional : "registrado_por"
     profesional ||--o{ historial_paciente : "profesional_id"
@@ -458,21 +453,6 @@ El constraint de `acceso_admin_permiso` admite además `ausencias.resolver`.
 | creado_por_id, reabierto_por_id | Autores |
 
 `dia_cerrado.cierre_id` (nullable) enlaza cada día con el cierre que lo originó.
-
-### firma_profesional
-
-| Columna        | Tipo SQLAlchemy | Clave                      | Nullable | Default    |
-| -------------- | --------------- | -------------------------- | -------- | ---------- |
-| id             | INTEGER         | PK                         | No       | —          |
-| profesional_id | INTEGER         | FK → profesional.id; Única | No       | —          |
-| imagen         | TEXT            | —                          | No       | —          |
-| metodo         | VARCHAR         | —                          | No       | —          |
-| actualizada_en | DATETIME        | —                          | Sí       | SQL: now() |
-
-Índices:
-
-- ix_firma_profesional_id (id).
-- ix_firma_profesional_profesional_id (profesional_id) — único.
 
 ### historial_estado_profesional
 

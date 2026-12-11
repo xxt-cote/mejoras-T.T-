@@ -1,6 +1,6 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { DashboardProfesionalComponent } from './dashboard-profesional';
@@ -83,3 +83,85 @@ describe('DashboardProfesionalComponent — modo claro/oscuro e iconos', () => {
     expect(texto).not.toContain('Solicitudes de horario pendientes');
   });
 });
+
+/** Cambio de contraseña: mismo modal que el dashboard de Estudiante, sin formulario en línea. */
+describe('DashboardProfesionalComponent — cambio de contraseña con el modal compartido', () => {
+  let fixture: ComponentFixture<DashboardProfesionalComponent>;
+  let c: DashboardProfesionalComponent;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [DashboardProfesionalComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getRol: () => 'profesional', getUsuarioId: () => 7, logout: vi.fn() } }
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(DashboardProfesionalComponent);
+    c = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    (c as any).profesionalId = 5;
+  });
+
+  it('abrir el modal limpia el error anterior y cerrarlo lo oculta', () => {
+    c.errorPassword = 'error viejo';
+    c.abrirModalPassword();
+    expect(c.modalPasswordAbierto).toBe(true);
+    expect(c.errorPassword).toBe('');
+    c.cerrarModalPassword();
+    expect(c.modalPasswordAbierto).toBe(false);
+  });
+
+  it('cambiar la contraseña envía el PATCH, cierra el modal y guarda el token renovado', () => {
+    sessionStorage.setItem('access_token', 'token-viejo');
+    c.abrirModalPassword();
+    c.cambiarPassword({ actual: 'Actual#Clave1', nueva: 'Nueva#Clave9' });
+    expect(c.guardandoPassword).toBe(true);
+
+    const req = http.expectOne(r => r.url.endsWith('/cambiar-password'));
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ contrasena_actual: 'Actual#Clave1', contrasena_nueva: 'Nueva#Clave9' });
+    req.flush({ message: 'Contraseña actualizada correctamente', access_token: 'token-renovado' });
+
+    expect(c.guardandoPassword).toBe(false);
+    expect(c.modalPasswordAbierto).toBe(false);
+    expect(c.mensajeExito).toBe('Contraseña actualizada correctamente.');
+    expect(sessionStorage.getItem('access_token')).toBe('token-renovado');
+  });
+
+  it('si el servidor rechaza la contraseña, el modal sigue abierto con el motivo y el token no cambia', () => {
+    sessionStorage.setItem('access_token', 'token-viejo');
+    c.abrirModalPassword();
+    c.cambiarPassword({ actual: 'mala', nueva: 'Nueva#Clave9' });
+    http.expectOne(r => r.url.endsWith('/cambiar-password'))
+      .flush({ detail: 'La contraseña actual es incorrecta.' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(c.modalPasswordAbierto).toBe(true);
+    expect(c.guardandoPassword).toBe(false);
+    expect(c.errorPassword).toBe('La contraseña actual es incorrecta.');
+    expect(sessionStorage.getItem('access_token')).toBe('token-viejo');
+  });
+
+  it('un segundo envío mientras se guarda no repite el PATCH', () => {
+    c.cambiarPassword({ actual: 'Actual#Clave1', nueva: 'Nueva#Clave9' });
+    c.cambiarPassword({ actual: 'Actual#Clave1', nueva: 'Nueva#Clave9' });
+    expect(http.match(r => r.url.endsWith('/cambiar-password')).length).toBe(1);
+  });
+
+  it('Mi perfil ya no trae el formulario en línea: ofrece «Cambiar contraseña» que abre el modal', () => {
+    c.seccionActiva = 'perfil';
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.password-wrap-prof')).toBeNull();
+    const boton = Array.from(el.querySelectorAll('button')).find(b => (b.textContent ?? '').includes('Cambiar contraseña')) as HTMLButtonElement;
+    expect(boton).toBeTruthy();
+    boton.click();
+    fixture.detectChanges();
+    expect(c.modalPasswordAbierto).toBe(true);
+    expect(el.querySelector('app-cambiar-password-modal')).not.toBeNull();
+  });
+});
+

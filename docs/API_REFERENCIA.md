@@ -129,14 +129,6 @@ No todos los endpoints son públicos: esta tabla no concede acceso.
 | PATCH  | `/estudiante/{estudiante_id}/cambiar-password` | [cambiar password estudiante](../backend/app/routers/estudiante.py#L90)                                       |
 | PATCH  | `/estudiante/{estudiante_id}/primer-acceso`    | [Se llama justo después del primer login de una cuenta creada con](../backend/app/routers/estudiante.py#L155) |
 
-## firma_profesional
-
-| Método | Ruta                           | Referencia de implementación                                       |
-| ------ | ------------------------------ | ------------------------------------------------------------------ |
-| GET    | `/profesional/{prof_id}/firma` | [ver firma](../backend/app/routers/firma_profesional.py#L46)       |
-| PUT    | `/profesional/{prof_id}/firma` | [registrar firma](../backend/app/routers/firma_profesional.py#L52) |
-| DELETE | `/profesional/{prof_id}/firma` | [eliminar firma](../backend/app/routers/firma_profesional.py#L69)  |
-
 ## historial_clinico
 
 | Método | Ruta                                                               | Referencia de implementación                                                                                                            |

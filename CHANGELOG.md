@@ -18,6 +18,10 @@ No se asigna una versión de release que todavía no ha sido publicada.
 
 ### Cambiado
 
+- Firma gráfica del profesional retirada: se eliminan el apartado «Mi firma», el componente de dibujo, las rutas, el servicio y la tabla `firma_profesional` (revisión `f8a0b2c3d567`; el `downgrade` la recrea). Ningún PDF la dibujaba. Las instantáneas antiguas que traen un bloque `firma` conservan su contenido y su huella.
+- Dashboard del Profesional: se quitó la barra inferior «Requiere tu atención» (esas acciones están en «Acciones rápidas») y el calendario del Inicio es más compacto (ancho máximo de 320 px).
+- Cambiar contraseña: el Profesional y el Administrador usan el mismo modal del dashboard de Estudiante (reglas en vivo, ojo para mostrar la clave y paso de confirmación), en lugar del formulario en línea. En el Administrador, guardar el perfil ya no mezcla la contraseña.
+- Configuración del Sistema: el subtítulo menciona las capacidades clínicas y ya no habla de «horarios».
 - Configuración → Usuarios y roles → «Permisos y accesos»: ahora muestra los permisos reales de la cuenta (rol, perfil y alcance del administrador, permisos con su grupo y las capacidades clínicas del profesional). Solo el superadmin la ve. Nuevo `GET /admin/usuarios/{id}/permisos`. Se quitó el marcador de ausencias que había en esa pestaña.
 - Los tres dashboards comparten medidas con el de Estudiante: menú de 240 px (260 y 290 px en pantallas grandes), ítems con borde izquierdo en el activo, barra superior y contenedor con el mismo relleno, botones redondos y colores por token. El Profesional pasa a menú deslizable desde 1024 px, como los otros dos.
 - Pruebas: `test_crear_cita_guarda_fecha_canonica_aunque_llegue_sin_ceros` fallaba los días en que la fecha tenía un dígito, porque le faltaba la agenda aprobada que hoy se exige; las specs de Ausencias y Cierres fallaban de forma intermitente en la suite completa por copiar constantes importadas al construir el componente. `scripts/auditar_esquema.py` ya no marca `FLOAT` frente a `DOUBLE PRECISION` como diferencia en PostgreSQL. El FK de `dia_cerrado` queda con el mismo nombre en el modelo y en la migración.

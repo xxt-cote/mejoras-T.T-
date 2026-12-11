@@ -11,7 +11,7 @@ import { PhotoCropperComponent } from '../shared/photo-cropper/photo-cropper';
 import { PhotoViewerComponent } from '../shared/photo-viewer/photo-viewer';
 import { obtenerFeriado } from '../shared/feriados-chile';
 import { ToastService } from '../shared/toast/toast.service';
-import { evaluarPassword, type PasswordChecklist } from '../shared/password-validation';
+import { CambiarPasswordModalComponent } from '../shared/cambiar-password-modal/cambiar-password-modal';
 import { coincideBusqueda } from '../shared/text-normalization';
 import { AuthService, guardarTokenRenovado } from '../auth.service';
 import { inicialesDe } from '../dashboard-admin/citas/admin-citas.utils';
@@ -19,7 +19,6 @@ import { CompletarAtencionComponent, type DocumentoEmitido, type PacienteAtencio
 import { DocumentosCitaComponent } from '../shared/documentos-cita/documentos-cita';
 import { CuestionarioOpcionalComponent } from './cuestionario-opcional/cuestionario-opcional';
 import { AdminHorarioComponent } from '../dashboard-admin/horario/admin-horario';
-import { MiFirmaComponent } from './mi-firma/mi-firma';
 import { ProfesionalAusenciasComponent } from './ausencias/profesional-ausencias';
 import { imprimirAgendaAislada } from '../dashboard-admin/horario/agenda-impresion';
 
@@ -28,7 +27,7 @@ const API = environment.apiUrl;
 @Component({
   selector: 'app-dashboard-profesional',
   standalone: true,
-  imports: [CalendarioInstitucionalComponent, FechaCentroPipe, CommonModule, FormsModule, PhotoCropperComponent, PhotoViewerComponent, CompletarAtencionComponent, DocumentosCitaComponent, CuestionarioOpcionalComponent, AdminHorarioComponent, MiFirmaComponent, ProfesionalAusenciasComponent],
+  imports: [CalendarioInstitucionalComponent, FechaCentroPipe, CommonModule, FormsModule, PhotoCropperComponent, PhotoViewerComponent, CompletarAtencionComponent, DocumentosCitaComponent, CuestionarioOpcionalComponent, AdminHorarioComponent, ProfesionalAusenciasComponent, CambiarPasswordModalComponent],
   templateUrl: './dashboard-profesional.html',
   styleUrl: './dashboard-profesional.css'
 })
@@ -155,7 +154,6 @@ toggleSidebarMovil(): void {
     this.cargarEstadisticasDia();
     this.cargarDocumentosHoy();
     this.cargarCitasHoy();
-    this.cargarProximasSemana();
     this.cargarNotificaciones();
     this.generarSemanaActual();
     this.cargarSolicitudesHorario();
@@ -353,21 +351,6 @@ eliminarSeleccionadas(): void {
         || this.perfil.foto_url !== this.perfilOriginalFotoUrl;  
 }
 
-  // ¿Hay datos suficientes para intentar el cambio de contraseña?
-  get passwordModificada(): boolean {
-    return !!this.configPerfil.contrasena_actual
-        || !!this.configPerfil.contrasena_nueva
-        || !!this.configPerfil.contrasena_conf;
-  }
-
-  get passwordChecklist(): PasswordChecklist {
-    return evaluarPassword(this.configPerfil.contrasena_nueva);
-  }
-
-  get passwordCumpleReglas(): boolean {
-    return this.passwordChecklist.valida;
-  }
-
   // ══════════════════════════════════════
   // INICIO
   // ══════════════════════════════════════
@@ -406,8 +389,6 @@ eliminarSeleccionadas(): void {
   // ── Datos para el nuevo orden del Inicio (agenda+calendario, alertas, pacientes recientes, actividad) ──
 
 
-  get fichasSinCompletarCount(): number { return this.pacientesHistorial.filter(p => !p.tiene_ficha).length; }
-
   get pacientesRecientes(): any[] {
     return [...this.pacientesHistorial]
       .sort((a, b) => (a.dias_desde_ultima_visita ?? Infinity) - (b.dias_desde_ultima_visita ?? Infinity))
@@ -427,11 +408,6 @@ eliminarSeleccionadas(): void {
     this.filtroBusquedaAt = termino;
     this.busquedaGlobal = '';
     this.navegarA('pacientes');
-  }
-
-  irAFichasSinCompletar(): void {
-    this.navegarA('historial-clinico');
-    this.filtroEstadoHistorial = 'sin_completar';
   }
 
   citasHoy: any[] = [];
@@ -593,34 +569,6 @@ eliminarSeleccionadas(): void {
         this.cdr.detectChanges();
       },
       error: () => {}
-    });
-  }
-
-  // Próximas citas de la semana (más allá de hoy) — para el widget de Inicio
-  proximasSemana: any[] = [];
-
-  private sumarDias(fechaStr: string, dias: number): string {
-    const [anio, mes, dia] = fechaStr.split('-').map(Number);
-    const d = new Date(anio, mes - 1, dia);
-    d.setDate(d.getDate() + dias);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  }
-
-  cargarProximasSemana(): void {
-    const hoy    = this.hoyStr();
-    const limite = this.sumarDias(hoy, 6);
-    this.http.get<any[]>(`${API}/profesional/${this.profDbId}/citas?estado=pendiente`).subscribe({
-      next: (data) => {
-        this.proximasSemana = (data ?? [])
-          .filter(c => c.fecha > hoy && c.fecha <= limite)
-          .sort((a, b) => a.fecha === b.fecha ? a.hora.localeCompare(b.hora) : a.fecha.localeCompare(b.fecha))
-          .slice(0, 6);
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.proximasSemana = [];
-        this.cdr.detectChanges();
-      }
     });
   }
 
@@ -1171,15 +1119,11 @@ limpiarFiltrosAtenciones(): void {
   // PERFIL Y CONFIGURACIÓN
   // ══════════════════════════════════════
 
-  configPerfil = { nombre: '', descripcion: '', contrasena_actual: '', contrasena_nueva: '', contrasena_conf: '' };
+  configPerfil = { nombre: '', descripcion: '' };
   charCount = 0;
-  mostrarContrasenaActual = false;
-  mostrarContrasenaaNueva  = false;
-  mostrarContrasenaConf   = false;
 
-  // Edición de Perfil / Contraseña: campos bloqueados hasta que se presiona "Editar"
+  // Edición de Perfil: campos bloqueados hasta que se presiona "Editar"
   perfilEnEdicion   = false;
-  passwordEnEdicion = false;
   private perfilOriginalFotoUrl: string | null = null;
   habilitarEdicionPerfil(): void { this.perfilEnEdicion = true; }
 
@@ -1188,15 +1132,6 @@ limpiarFiltrosAtenciones(): void {
     this.configPerfil.nombre      = this.perfil.nombre || '';
     this.configPerfil.descripcion = this.perfil.descripcion || '';
     this.charCount = (this.perfil.descripcion || '').length;
-  }
-
-  habilitarEdicionPassword(): void { this.passwordEnEdicion = true; }
-
-  cancelarEdicionPassword(): void {
-    this.passwordEnEdicion = false;
-    this.configPerfil.contrasena_actual = '';
-    this.configPerfil.contrasena_nueva  = '';
-    this.configPerfil.contrasena_conf   = '';
   }
 
   onDescripcionChange(): void { this.charCount = (this.configPerfil.descripcion || '').length; }
@@ -1255,31 +1190,37 @@ limpiarFiltrosAtenciones(): void {
     });
   }
 
-  cambiarPassword(): void {
-    if (!this.passwordModificada) return;
-    if (!this.configPerfil.contrasena_actual) { this.mensajeError = 'Ingresa tu contraseña actual.'; setTimeout(() => this.mensajeError = '', 3000); return; }
-    if (!this.configPerfil.contrasena_nueva)  { this.mensajeError = 'Ingresa la nueva contraseña.'; setTimeout(() => this.mensajeError = '', 3000); return; }
-    if (!this.passwordCumpleReglas) { this.mensajeError = 'La nueva contraseña no cumple todos los requisitos de seguridad.'; setTimeout(() => this.mensajeError = '', 3000); return; }
-    if (this.configPerfil.contrasena_nueva === this.configPerfil.contrasena_actual) { this.mensajeError = 'La nueva contraseña debe ser diferente a la contraseña actual.'; setTimeout(() => this.mensajeError = '', 3000); return; }
-    if (this.configPerfil.contrasena_nueva !== this.configPerfil.contrasena_conf) { this.mensajeError = 'Las contraseñas no coinciden.'; setTimeout(() => this.mensajeError = '', 3000); return; }
+  // Cambio de contraseña: mismo modal que el dashboard de Estudiante (valida y pide confirmar)
+  modalPasswordAbierto = false;
+  guardandoPassword = false;
+  errorPassword = '';
+
+  abrirModalPassword(): void { this.errorPassword = ''; this.modalPasswordAbierto = true; }
+  cerrarModalPassword(): void { if (!this.guardandoPassword) this.modalPasswordAbierto = false; }
+
+  cambiarPassword(datos: { actual: string; nueva: string }): void {
+    if (this.guardandoPassword) return;
+    this.guardandoPassword = true;
+    this.errorPassword = '';
     this.http.patch(`${API}/profesional/${this.profDbId}/cambiar-password`, {
-      contrasena_actual: this.configPerfil.contrasena_actual, contrasena_nueva: this.configPerfil.contrasena_nueva
+      contrasena_actual: datos.actual, contrasena_nueva: datos.nueva
     }).subscribe({
       next: (res) => {
         guardarTokenRenovado(res);
-        this.configPerfil.contrasena_actual = ''; this.configPerfil.contrasena_nueva = ''; this.configPerfil.contrasena_conf = '';
-        this.passwordEnEdicion = false;
+        this.guardandoPassword = false;
+        this.modalPasswordAbierto = false;
         this.mensajeExito = 'Contraseña actualizada correctamente.';
         this.cdr.detectChanges();
         setTimeout(() => { this.mensajeExito = ''; this.cdr.detectChanges(); }, 3000);
       },
       error: (err) => {
-        this.mensajeError = err?.error?.detail || 'Contraseña actual incorrecta.';
+        this.guardandoPassword = false;
+        this.errorPassword = err?.error?.detail || 'No se pudo cambiar la contraseña.';
         this.cdr.detectChanges();
-        setTimeout(() => { this.mensajeError = ''; this.cdr.detectChanges(); }, 3000);
       }
     });
   }
+
   // ══════════════════════════════════════
   // MI HORARIO: solicitudes de horario (agenda semanal por bloques)
   // ══════════════════════════════════════
