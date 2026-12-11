@@ -5,7 +5,7 @@ from app.models.configuracion_centro import ConfiguracionCentro
 from app.models.documento_clinico import DocumentoClinico
 from app.models.profesional import Profesional
 from app.services import documento_clinico_service as svc
-from tests.test_firma_profesional import PROF_ID, RECETA, _completar, _setup, _texto_de_contenido, db  # noqa: F401
+from tests.test_pdf_documentos_clinicos import PROF_ID, RECETA, _completar, _setup, _texto_de_contenido, db  # noqa: F401
 
 
 def _receta(db):

@@ -26,7 +26,8 @@ def verificar_esquema(engine):
     }.items():
         assert campos <= {c["name"] for c in insp.get_columns(tabla)}
     assert {"cita_sobrecupo", "cita_sobrecupo_conflicto", "acceso_admin_permiso",
-            "solicitud_horario_bloques", "historial_paciente", "firma_profesional"} <= set(insp.get_table_names())
+            "solicitud_horario_bloques", "historial_paciente"} <= set(insp.get_table_names())
+    assert "firma_profesional" not in insp.get_table_names()      # retirada: ningún documento dibuja ya la firma
     indices = {i["name"]: i for i in insp.get_indexes("cita")}
     assert not indices["ix_cita_profesional_fecha_estado"]["unique"]
     assert not any(i["unique"] and {"profesional_id", "fecha", "hora"} <= set(i["column_names"]) for i in indices.values())

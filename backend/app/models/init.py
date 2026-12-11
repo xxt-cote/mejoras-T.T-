@@ -13,7 +13,6 @@ import app.models.cuestionario_solicitud  # noqa: F401
 import app.models.dia_cerrado  # noqa: F401
 import app.models.documento_clinico  # noqa: F401
 import app.models.especialidad_capability  # noqa: F401
-import app.models.firma_profesional  # noqa: F401
 import app.models.historial_estado_profesional  # noqa: F401
 import app.models.historial_paciente  # noqa: F401
 import app.models.historial_plantilla_pregunta  # noqa: F401

@@ -117,10 +117,10 @@ describe('DashboardProfesionalComponent — Inicio según el diseño', () => {
       expect(fila.querySelector('.inicio-tabla-flecha-prof')).not.toBeNull();
     });
 
-    it('la barra "Requiere tu atención" tiñe cada ítem como en el diseño', () => {
+    it('el Inicio ya no repite la barra "Requiere tu atención": esas acciones están en Acciones rápidas', () => {
       fixture.detectChanges();
-      const items = Array.from(el.querySelectorAll('.inicio-requiere-item-prof'));
-      expect(items.map(i => i.classList.contains('verde') ? 'verde' : i.classList.contains('rojo') ? 'rojo' : 'neutro')).toEqual(['verde', 'rojo', 'verde']);
+      expect(el.querySelector('.inicio-requiere-prof')).toBeNull();
+      expect(el.textContent).not.toContain('Requiere tu atención');
     });
   });
 });

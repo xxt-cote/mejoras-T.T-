@@ -179,15 +179,7 @@ detrás del login, así que se validan **desde el navegador, con sesión iniciad
 > folio, barras y QR. Se conserva el aporte original y la compatibilidad de
 > documentos históricos; no se reactiva firma en PDFs nuevos.
 
-El profesional puede registrar su **firma manuscrita digitalizada** (dibujarla, escribirla con letra manuscrita o subir una imagen) en **Mi perfil → Mi firma**. También se ve, en versión corta, dentro de "Completar atención". La imagen se copia dentro de cada receta y justificativo que emite, queda cubierta por la huella SHA-256 y se dibuja en el PDF sobre la línea de firma.
-
-| Qué | Detalle |
-|---|---|
-| Qué es | Una **imagen** de la firma. El documento se rotula como **"documento electrónico verificable"** (folio + QR). **No es una firma electrónica avanzada** con certificado digital. Antes el PDF decía "Firmado electrónicamente", lo que podía inducir a error. |
-| Cambios de firma | Si el profesional cambia o elimina su firma, los documentos **ya emitidos no cambian**. |
-| Sin firma registrada | Los documentos salen igual, sin imagen. Hacerla **obligatoria** es un cambio pequeño, pero es una decisión del equipo y de la unidad de salud. |
-| Quién puede | Solo el propio profesional (permiso + ownership). La imagen nunca se escribe en la auditoría ni la devuelve la validación pública. |
-| Base de datos | Tabla `firma_profesional` incluida en la revisión base Alembic. El arranque aplica el historial mediante init_db; no requiere un parche manual. |
+La **firma manuscrita digitalizada** del profesional se retiró (07-12-2026): ningún PDF la dibujaba. La tabla `firma_profesional` se elimina con la revisión `f8a0b2c3d567` (el `downgrade` la recrea). Las instantáneas antiguas que traen un bloque `firma` conservan su contenido y su huella, así que siguen validando.
 
 **Corrección incluida:** si una receta tenía más medicamentos de los que caben en la hoja, el PDF **omitía los sobrantes en silencio** (con 10 medicamentos se veían 3). Ahora continúa en otra hoja y la firma y el QR quedan en la última.
 
@@ -2994,7 +2986,7 @@ Orden propuesto (cada ítem con su prueba):
 5. **PDF formal** con folio, QR y vigencia, modelado en el ejemplo del jefe de proyecto y en el aviso de la SUSESO. Nombre propuesto: «Formulario de solicitud/aviso y constancia de recepción»; no se llama «Resolución» ni declara firma electrónica avanzada.
 6. **Permisos clínicos** (avanzado: ver hallazgos 13 a 16). Siguen pendientes: catálogo de especialidades por identificador en vez de texto libre, permiso `capacidades.gestionar` separado, excepciones por persona con vigencia y anulación administrativa de un documento.
 7. **Vigencia elegida por el profesional** en justificativo, licencia y receta, y número de registro profesional en la receta.
-8. **Quitar la firma manuscrita** sobre el `main` actual, con revisión de Alembic que elimine la tabla.
+8. ~~Quitar la firma manuscrita~~ **Hecho** (07-12-2026): se retiró el componente, el servicio, las rutas y la tabla, con revisión de Alembic `f8a0b2c3d567`.
 9. ~~Seguridad pendiente de la auditoría~~ **Hecha** (06-12-2026): las sesiones se cierran al cambiar o restablecer la contraseña (contador `token_version` en el token; migración `e7f9a1b2c456`); el login tarda lo mismo con un correo inexistente que con una clave incorrecta; `JWT_SECRET_KEY` rechaza valores cortos, repetitivos o de ejemplo (incluidos los de los `.env.example`); nginx lleva las mismas cabeceras que `vercel.json`; `python-jose` se reemplazó por PyJWT (pip-audit sin hallazgos) y Angular/zod se actualizaron (`npm audit --omit=dev` sin hallazgos); el CI corre la suite contra PostgreSQL 17 y las auditorías ahora bloquean.
 10. **Retención de datos**: proceso de purga con modo de prueba y registro; plazos propuestos de 5 años (documentación laboral, licencias) y 15 años (ficha clínica), a confirmar con la Unidad de Personas y el área jurídica.
 11. **Reloj en las pruebas** (ver 11.4) y **feriados 2026–2027 cargados**.
@@ -3013,4 +3005,4 @@ Nada de lo anterior es asesoría jurídica.
 
 - Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
 - Frontend: `npx ng test --watch=false` en `frontend`.
-- Migraciones: `python -m alembic current` debe mostrar la revisión `e7f9a1b2c456`.
+- Migraciones: `python -m alembic current` debe mostrar la revisión `f8a0b2c3d567`.

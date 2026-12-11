@@ -199,7 +199,6 @@ describe('AdminPerfilComponent (SA-1.2 — identidad real de Usuario)', () => {
     component.cancelarEdicionPerfilAdmin();
     expect(component.adminPerfilEnEdicion).toBe(false);
     expect(component.configPerfil.nombre).toBe('Admin SESAES');
-    expect(component.configPerfil.contrasena_actual).toBe('');
   });
 
   it('SA-1.2: guardar emite nombre/telefono/foto contra Usuario (nunca contra ConfiguracionCentro)', () => {
@@ -211,9 +210,6 @@ describe('AdminPerfilComponent (SA-1.2 — identidad real de Usuario)', () => {
     component.configPerfil.nombre = 'Nuevo Nombre Admin';
     component.configPerfil.telefono = '+56933334444';
     component.onFotoRecortada('data:image/png;base64,ABC');
-    component.configPerfil.contrasena_actual = 'actual123';
-    component.configPerfil.contrasena_nueva = 'nueva123';
-    component.configPerfil.contrasena_conf = 'nueva123';
 
     let payload: any = null;
     component.guardarPerfil.subscribe((p: any) => payload = p);
@@ -223,10 +219,7 @@ describe('AdminPerfilComponent (SA-1.2 — identidad real de Usuario)', () => {
     expect(payload).toEqual({
       nombre: 'Nuevo Nombre Admin',
       telefono: '+56933334444',
-      foto_url: 'data:image/png;base64,ABC',
-      contrasena_actual: 'actual123',
-      contrasena_nueva: 'nueva123',
-      contrasena_conf: 'nueva123'
+      foto_url: 'data:image/png;base64,ABC'
     });
   });
 
@@ -243,38 +236,34 @@ describe('AdminPerfilComponent (SA-1.2 — identidad real de Usuario)', () => {
     expect(emitido).toBe(false);
   });
 
-  it('finalizarEdicion(true) restablece edición, limpia contraseñas y descarta la foto en preview', () => {
+  it('finalizarEdicion() restablece la edición y descarta la foto en preview', () => {
     fixture.componentRef.setInput('usuario', { ...usuarioAdminMock });
     fixture.componentRef.setInput('perfilCargado', true);
     fixture.detectChanges();
 
     component.habilitarEdicionPerfilAdmin();
     component.onFotoRecortada('data:image/png;base64,ABC');
-    component.configPerfil.contrasena_actual = 'a';
-    component.configPerfil.contrasena_nueva = 'b';
-    component.configPerfil.contrasena_conf = 'b';
 
-    component.finalizarEdicion(true);
+    component.finalizarEdicion();
 
     expect(component.adminPerfilEnEdicion).toBe(false);
     expect(component.fotoCambiada).toBe(false);
-    expect(component.configPerfil.contrasena_actual).toBe('');
-    expect(component.configPerfil.contrasena_nueva).toBe('');
-    expect(component.configPerfil.contrasena_conf).toBe('');
+    expect(component.fotoActual).not.toBe('data:image/png;base64,ABC');
   });
 
-  it('finalizarEdicion(false) restablece edición pero NO toca los campos de contraseña', () => {
+  it('«Cambiar contraseña» pide abrir el modal compartido sin exigir el modo de edición', () => {
     fixture.componentRef.setInput('usuario', { ...usuarioAdminMock });
     fixture.componentRef.setInput('perfilCargado', true);
     fixture.detectChanges();
 
-    component.habilitarEdicionPerfilAdmin();
-    component.configPerfil.contrasena_actual = 'sigue-aqui';
-
-    component.finalizarEdicion(false);
-
+    let pedidos = 0;
+    component.abrirCambioPassword.subscribe(() => pedidos++);
+    const boton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(b => (b.textContent ?? '').includes('Cambiar contraseña')) as HTMLButtonElement;
     expect(component.adminPerfilEnEdicion).toBe(false);
-    expect(component.configPerfil.contrasena_actual).toBe('sigue-aqui');
+    boton.click();
+
+    expect(pedidos).toBe(1);
   });
 
   it('onFotoRecortada guarda la foto en preview local SIN mutar el @Input `usuario`', () => {
@@ -348,17 +337,5 @@ it('SA-1.2: ADMIN sin foto usa iniciales reales "CP"', () => {
 
   expect(placeholder).toBeTruthy();
   expect(placeholder.textContent?.trim()).toBe('CP');
-});
-
-it('SA-1.2: solo contrasena_conf con contenido cuenta como perfil modificado', () => {
-  fixture.componentRef.setInput('usuario', { ...usuarioAdminMock });
-  fixture.componentRef.setInput('perfilCargado', true);
-  fixture.detectChanges();
-
-  expect(component.perfilAdminModificado).toBe(false);
-
-  component.configPerfil.contrasena_conf = 'confirmacion123';
-
-  expect(component.perfilAdminModificado).toBe(true);
 });
 });

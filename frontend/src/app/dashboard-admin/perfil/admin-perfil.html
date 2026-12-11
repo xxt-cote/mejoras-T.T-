@@ -35,29 +35,10 @@
     <label>Rol</label>
     <input [value]="rolVisual" disabled />
   </div>
-  <p class="config-seccion-titulo">Cambiar contraseña</p>
-  <div class="form-grid">
-    <div class="campo-grupo">
-      <label>Contraseña actual</label>
-      <div class="password-wrap">
-        <input [type]="mostrarContrasenaActual ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_actual" [disabled]="!adminPerfilEnEdicion" placeholder="••••••" />
-        <button class="btn-ojo" (click)="mostrarContrasenaActual = !mostrarContrasenaActual" type="button" [attr.aria-label]="mostrarContrasenaActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'"><span class="material-symbols-outlined" aria-hidden="true">{{ mostrarContrasenaActual ? 'visibility_off' : 'visibility' }}</span></button>
-      </div>
-    </div>
-    <div class="campo-grupo">
-      <label>Nueva contraseña</label>
-      <div class="password-wrap">
-        <input [type]="mostrarContrasenaaNueva ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_nueva" [disabled]="!adminPerfilEnEdicion" placeholder="••••••" />
-        <button class="btn-ojo" (click)="mostrarContrasenaaNueva = !mostrarContrasenaaNueva" type="button" [attr.aria-label]="mostrarContrasenaaNueva ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'"><span class="material-symbols-outlined" aria-hidden="true">{{ mostrarContrasenaaNueva ? 'visibility_off' : 'visibility' }}</span></button>
-      </div>
-    </div>
-    <div class="campo-grupo">
-      <label>Confirmar nueva contraseña</label>
-      <div class="password-wrap">
-        <input [type]="mostrarContrasenaConf ? 'text' : 'password'" [(ngModel)]="configPerfil.contrasena_conf" [disabled]="!adminPerfilEnEdicion" placeholder="••••••" />
-        <button class="btn-ojo" (click)="mostrarContrasenaConf = !mostrarContrasenaConf" type="button" [attr.aria-label]="mostrarContrasenaConf ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'"><span class="material-symbols-outlined" aria-hidden="true">{{ mostrarContrasenaConf ? 'visibility_off' : 'visibility' }}</span></button>
-      </div>
-    </div>
+  <p class="config-seccion-titulo">Seguridad</p>
+  <div class="campo-grupo" style="margin-bottom:12px">
+    <button type="button" class="btn-editar-perfil" (click)="abrirCambioPassword.emit()"><span class="material-symbols-outlined" aria-hidden="true">lock</span> Cambiar contraseña</button>
+    <small class="perfil-ayuda">Cambiar tu contraseña cierra las demás sesiones abiertas de tu cuenta.</small>
   </div>
   <div class="perfil-acciones-edicion" *ngIf="adminPerfilEnEdicion">
     <button class="btn-cancelar-modal" (click)="cancelarEdicionPerfilAdmin()">Cancelar</button>

@@ -386,6 +386,7 @@
         [perfilCargado]="perfilCargado"
         [cargandoPerfil]="cargandoPerfil"
         (guardarPerfil)="onGuardarPerfilAdmin($event)"
+        (abrirCambioPassword)="abrirModalPasswordAdmin()"
       ></app-admin-perfil>
 
       <!-- ══ SA-4: ADMINISTRADORES — el hijo es dueño de su propio HTTP; el
@@ -602,5 +603,13 @@
     </div>
   </div>
 
+
+
+  <app-cambiar-password-modal *ngIf="modalPasswordAdminAbierto"
+    [guardando]="guardandoPasswordAdmin"
+    [error]="errorPasswordAdmin"
+    (cerrar)="cerrarModalPasswordAdmin()"
+    (confirmar)="cambiarPasswordAdmin($event)">
+  </app-cambiar-password-modal>
 
 </div>

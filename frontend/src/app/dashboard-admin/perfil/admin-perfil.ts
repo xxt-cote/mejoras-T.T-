@@ -50,18 +50,14 @@ export class AdminPerfilComponent implements OnChanges {
     nombre: string;
     telefono: string;
     foto_url?: string;
-    contrasena_actual: string;
-    contrasena_nueva: string;
-    contrasena_conf: string;
   }>();
+  /** Pide abrir el modal «Cambiar contraseña» (el mismo del dashboard de Estudiante); lo gestiona el shell. */
+  @Output() abrirCambioPassword = new EventEmitter<void>();
 
   // ══════════════════════════════════════
   // FORMULARIO DE PERFIL (estado exclusivo/local)
   // ══════════════════════════════════════
-  configPerfil: any = { nombre: '', telefono: '', contrasena_actual: '', contrasena_nueva: '', contrasena_conf: '' };
-  mostrarContrasenaActual = false;
-  mostrarContrasenaaNueva  = false;
-  mostrarContrasenaConf   = false;
+  configPerfil: any = { nombre: '', telefono: '' };
 
   // Edición de Mi Perfil: campos bloqueados hasta presionar "Editar"
   adminPerfilEnEdicion = false;
@@ -118,9 +114,6 @@ export class AdminPerfilComponent implements OnChanges {
     this.adminPerfilEnEdicion = false;
     this.configPerfil.nombre      = this.usuario?.nombre ?? '';
     this.configPerfil.telefono    = this.usuario?.telefono ?? '';
-    this.configPerfil.contrasena_actual = '';
-    this.configPerfil.contrasena_nueva  = '';
-    this.configPerfil.contrasena_conf   = '';
     this.fotoPreview  = null;
     this.fotoCambiada = false;
   }
@@ -128,9 +121,6 @@ export class AdminPerfilComponent implements OnChanges {
   get perfilAdminModificado(): boolean {
     return this.configPerfil.nombre   !== (this.usuario?.nombre ?? '')
         || this.configPerfil.telefono !== (this.usuario?.telefono ?? '')
-        || !!this.configPerfil.contrasena_actual
-        || !!this.configPerfil.contrasena_nueva
-        || !!this.configPerfil.contrasena_conf
         || this.fotoCambiada;
   }
 
@@ -141,10 +131,7 @@ export class AdminPerfilComponent implements OnChanges {
     this.guardarPerfil.emit({
       nombre: this.configPerfil.nombre,
       telefono: this.configPerfil.telefono,
-      ...(this.fotoCambiada && this.fotoPreview ? { foto_url: this.fotoPreview } : {}),
-      contrasena_actual: this.configPerfil.contrasena_actual,
-      contrasena_nueva: this.configPerfil.contrasena_nueva,
-      contrasena_conf: this.configPerfil.contrasena_conf
+      ...(this.fotoCambiada && this.fotoPreview ? { foto_url: this.fotoPreview } : {})
     });
   }
 
@@ -152,15 +139,10 @@ export class AdminPerfilComponent implements OnChanges {
    * Público: el shell lo invoca (vía @ViewChild) tras un guardado
    * exitoso para restablecer el estado de edición.
    */
-  finalizarEdicion(limpiarPassword: boolean): void {
+  finalizarEdicion(): void {
     this.adminPerfilEnEdicion = false;
     this.fotoCambiada = false;
     this.fotoPreview  = null;
-    if (limpiarPassword) {
-      this.configPerfil.contrasena_actual = '';
-      this.configPerfil.contrasena_nueva  = '';
-      this.configPerfil.contrasena_conf   = '';
-    }
   }
 
   // ══════════════════════════════════════

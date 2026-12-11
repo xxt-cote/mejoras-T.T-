@@ -418,7 +418,6 @@
 
 
 
-/* Requiere tu atención */
 
 
 
@@ -594,10 +593,6 @@
 .perfil-correo { font-size: 12px; color: var(--prof-text-2); }
 .perfil-rut    { font-size: 12px; color: var(--prof-text-2); }
 
-.password-wrap-prof { position: relative; display: flex; align-items: center; }
-.password-wrap-prof input { flex: 1; padding-right: 36px; }
-.btn-ojo-prof { position: absolute; right: 8px; background: none; border: none; cursor: pointer; color: var(--prof-text-2); display: flex; align-items: center; justify-content: center; padding: 4px; }
-.btn-ojo-prof:hover { color: var(--prof-accent-text); }
 
 /* ══════════════════════════════════════ */
 /* 13. MODALES                           */
@@ -845,7 +840,6 @@
 .detalle-cerrar-prof .material-symbols-outlined,
 .modal-cerrar-prof .material-symbols-outlined { font-size: 18px; }
 .btn-hamburguesa .material-symbols-outlined { font-size: 22px; }
-.btn-ojo-prof .material-symbols-outlined { font-size: 18px; }
 .btn-completar,
 .btn-inasistencia,
 .btn-ver-mas,
@@ -1025,18 +1019,6 @@ button.inicio-kpi-prof:disabled { cursor: default; }
 .inicio-pendiente-etiqueta-prof.rojo { background: var(--prof-danger-tint); color: var(--prof-danger); }
 .inicio-pendiente-etiqueta-prof.naranjo { background: var(--prof-warn-tint); color: var(--prof-warn); }
 
-.inicio-requiere-prof { display: flex; align-items: center; gap: 14px; background: var(--prof-card); border: 1px solid var(--prof-border); border-radius: 14px; padding: 12px 16px; flex-wrap: wrap; }
-.inicio-requiere-titulo-prof { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; color: var(--prof-text); }
-.inicio-requiere-titulo-prof .material-symbols-outlined { color: var(--prof-warn); font-size: 20px; }
-.inicio-requiere-item-prof { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 10px; background: var(--prof-field); border: 1px solid var(--prof-border); border-radius: 12px; padding: 10px 12px; text-align: left; font-family: inherit; color: inherit; cursor: pointer; }
-.inicio-requiere-item-prof:hover { border-color: var(--prof-primary); }
-.inicio-requiere-item-prof > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.inicio-requiere-item-prof strong { font-size: 13px; color: var(--prof-text); }
-.inicio-requiere-item-prof small { font-size: 12px; color: var(--prof-text-2); }
-.inicio-requiere-icono-prof { width: 34px; height: 34px; border-radius: 10px; background: var(--prof-primary-tint); color: var(--prof-accent-text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.inicio-requiere-icono-prof.rojo { background: var(--prof-danger-tint); color: var(--prof-danger); }
-.inicio-requiere-todo-prof { display: inline-flex; align-items: center; gap: 6px; background: var(--prof-primary); color: #fff; border: none; border-radius: 10px; padding: 10px 18px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
-.inicio-requiere-todo-prof .material-symbols-outlined { font-size: 18px; }
 
 @media (max-width: 1100px) { .inicio-kpis-prof { grid-template-columns: repeat(2, minmax(0, 1fr)); } .inicio-grid-prof { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .inicio-kpis-prof { grid-template-columns: 1fr; } }
@@ -1077,8 +1059,6 @@ button.inicio-kpi-prof:disabled { cursor: default; }
 .inicio-kpi-icono-prof.azul { background: var(--prof-info-tint); color: var(--prof-info); }
 .inicio-pendiente-icono-prof.azul { background: var(--prof-info-tint); color: var(--prof-info); }
 .inicio-pendiente-etiqueta-prof.azul { background: var(--prof-info-tint); color: var(--prof-info); }
-.inicio-requiere-item-prof.verde { background: var(--prof-primary-tint-weak); border-color: transparent; }
-.inicio-requiere-item-prof.rojo { background: var(--prof-danger-tint); border-color: transparent; }
 .inicio-recuerda-prof { background: var(--prof-primary-tint-weak); border-color: var(--prof-primary-tint); }
 
 
@@ -1213,3 +1193,8 @@ button.inicio-kpi-prof:disabled { cursor: default; }
   .bloques-panel-cabecera, .bloques-toolbar, .bloques-pie { align-items: flex-start; flex-direction: column; }
   .bloques-grilla { min-width: 560px; }
 }
+
+/* Calendario del Inicio: más compacto (en la columna ancha las celdas llegaban a 60 px) */
+.inicio-calendario-prof app-calendario-institucional { display: block; max-width: 320px; margin-inline: auto; }
+
+.perfil-ayuda-prof { margin: 4px 0 0; font-size: 13px; color: var(--prof-text-2); }

@@ -11,6 +11,7 @@ import { environment } from '../config';
 import { obtenerFeriado } from '../shared/feriados-chile';
 import { ToastService } from '../shared/toast/toast.service';
 import { AuthService, guardarTokenRenovado } from '../auth.service';
+import { CambiarPasswordModalComponent } from '../shared/cambiar-password-modal/cambiar-password-modal';
 import { Permission } from '../shared/auth/permission.model';
 import { AdminCitasComponent } from './citas/admin-citas';
 import { AdminProfesionalesComponent } from './profesionales/admin-profesionales';
@@ -77,7 +78,7 @@ const API = environment.apiUrl;
 @Component({
   selector: 'app-dashboard-admin',
   standalone: true,
-  imports: [FechaCentroPipe, CommonModule, FormsModule, AdminCitasComponent, AdminProfesionalesComponent, AdminPerfilComponent, AdminHistorialComponent, AdminReportesComponent, AdminEstudiantesComponent, AdminInicioComponent, SuperadminInicioComponent, AdminHorarioComponent, AdminConfiguracionComponent, AdminAdministradoresComponent, AdminAusenciasComponent, AdminCierresCentroComponent],
+  imports: [FechaCentroPipe, CommonModule, FormsModule, AdminCitasComponent, AdminProfesionalesComponent, AdminPerfilComponent, AdminHistorialComponent, AdminReportesComponent, AdminEstudiantesComponent, AdminInicioComponent, SuperadminInicioComponent, AdminHorarioComponent, AdminConfiguracionComponent, AdminAdministradoresComponent, AdminAusenciasComponent, AdminCierresCentroComponent, CambiarPasswordModalComponent],
   templateUrl: './dashboard-admin.html',
   styleUrl: './dashboard-admin.css',
   encapsulation: ViewEncapsulation.None
@@ -198,7 +199,7 @@ toggleSidebarMovil(): void {
       estudiantes: 'Consulta estudiantes por nombre, RUT o carrera y revisa su ficha.',
       historial: 'Consulta las atenciones que ya ocurrieron y exporta reportes para la CGR.',
       reportes: 'Analiza el funcionamiento del servicio: demanda, cancelaciones y prioridades.',
-      configuracion: 'Reglas generales del sistema: citas, horarios, usuarios y seguridad.',
+      configuracion: 'Reglas generales del sistema: citas, usuarios, capacidades clínicas y seguridad.',
       miperfil: 'Tu información personal y credenciales de acceso.',
       administradores: 'Gestiona las cuentas ADMIN y SUPERADMIN del sistema.'
     };
@@ -3176,108 +3177,59 @@ toggleSidebarMovil(): void {
     });
   }
 
-  // Handler del @Output de AdminPerfilComponent.
-  //
-  // Flujo determinista (corrige el bug de la entrega anterior, que
-  // disparaba PATCH /usuarios/me ANTES de validar que las contraseñas
-  // nuevas coincidieran):
-  //   A. Valida localmente ANTES de cualquier PATCH.
-  //      A.1. Si CUALQUIERA de los tres campos de contraseña viene con
-  //           contenido, se considera que se intenta cambiar la
-  //           contraseña: en ese caso deben venir LOS TRES. Si falta
-  //           alguno, no se envía ningún PATCH (ni perfil ni
-  //           contraseña).
-  //      A.2. Solo con los tres presentes se valida que
-  //           contrasena_nueva === contrasena_conf. Si no coinciden,
-  //           tampoco se envía ningún PATCH.
-  //   B. PATCH /usuarios/me.
-  //   C. Solo si (B) tuvo éxito: sincroniza la sesión de AuthService.
-  //   D. Solo si además se pidió cambio de contraseña: PATCH
-  //      /configuracion-centro/cambiar-password, SIEMPRE después de
-  //      que (B) confirmó éxito — nunca en paralelo, nunca si (B) falló.
-  // Los 4 casos de mensaje (perfil solo / perfil+password OK /
-  // perfil OK+password falla / perfil falla) se distinguen
-  // explícitamente: nunca se afirma "Perfil y contraseña actualizados"
-  // si una de las dos partes falló.
-  onGuardarPerfilAdmin(payload: {
-    nombre: string;
-    telefono: string;
-    foto_url?: string;
-    contrasena_actual: string;
-    contrasena_nueva: string;
-    contrasena_conf: string;
-  }): void {
-    // A. Validación local — antes de tocar la red.
-    // A.1. Cualquier campo de contraseña con contenido => se exigen los tres.
-    const seSolicitaCambioPassword = !!payload.contrasena_actual || !!payload.contrasena_nueva || !!payload.contrasena_conf;
-    if (seSolicitaCambioPassword) {
-      const estanLosTresCampos = !!payload.contrasena_actual && !!payload.contrasena_nueva && !!payload.contrasena_conf;
-      if (!estanLosTresCampos) {
-        this.mensajeError = 'Completa todos los campos de contraseña.'; setTimeout(() => this.mensajeError = '', 3000);
-        return;
-      }
-      // A.2. Los tres campos están presentes: recién aquí tiene sentido
-      // comparar nueva vs. confirmación.
-      if (payload.contrasena_nueva !== payload.contrasena_conf) {
-        this.mensajeError = 'Las contraseñas nuevas no coinciden.'; setTimeout(() => this.mensajeError = '', 3000);
-        return;
-      }
-    }
-
+  // Handler del @Output `guardarPerfil` de AdminPerfilComponent: PATCH /usuarios/me con nombre, teléfono y foto, y
+  // luego sincroniza la identidad de la sesión (topbar). La contraseña va aparte, con el modal compartido
+  // (abrirModalPasswordAdmin / cambiarPasswordAdmin), igual que en el dashboard de Estudiante.
+  onGuardarPerfilAdmin(payload: { nombre: string; telefono: string; foto_url?: string }): void {
     const payloadUsuario: any = { nombre: payload.nombre, telefono: payload.telefono };
     if (payload.foto_url) payloadUsuario.foto_url = payload.foto_url;
 
-    // B. PATCH /usuarios/me. (C) y (D) dependen de su resultado.
     this.http.patch<any>(`${API}/usuarios/me`, payloadUsuario).subscribe({
       next: (usuarioActualizado) => {
         this.usuarioPerfil = usuarioActualizado;
 
-        // C. Perfil guardado con éxito: sincroniza el topbar (SA-1.1)
-        // de inmediato, sin exigir logout/login. Correo y rol no se
+        // Sincroniza el topbar de inmediato, sin exigir logout/login. Correo y rol no se
         // tocan: no son editables desde Mi Perfil en esta fase.
         this.auth.actualizarIdentidadSesion({
           nombre: usuarioActualizado.nombre,
           foto_url: usuarioActualizado.foto_url
         });
+        this.adminPerfilRef?.finalizarEdicion();
+        this.mensajeExito = 'Perfil actualizado correctamente.'; setTimeout(() => this.mensajeExito = '', 3000);
         this.cdr.detectChanges();
-
-        if (payload.contrasena_nueva) {
-          // D. Cambio de contraseña solicitado: se dispara recién ahora,
-          // nunca antes ni en paralelo con (B).
-          this.http.patch(`${API}/configuracion-centro/cambiar-password`, {
-            contrasena_actual: payload.contrasena_actual, contrasena_nueva: payload.contrasena_nueva
-          }).subscribe({
-            next: (res) => {
-              guardarTokenRenovado(res);
-              // Caso: perfil OK + contraseña OK.
-              this.mensajeExito = 'Perfil y contraseña actualizados correctamente.';
-              this.adminPerfilRef?.finalizarEdicion(true);
-              setTimeout(() => this.mensajeExito = '', 3000);
-              this.cdr.detectChanges();
-            },
-            error: (err) => {
-              // Caso: perfil OK + contraseña falla. Nunca se informa
-              // como si ambos hubieran fallado o ambos tenido éxito:
-              // el perfil YA se guardó, la contraseña NO cambió.
-              this.mensajeExito = '';
-              this.mensajeError = 'Perfil actualizado, pero la contraseña no se pudo cambiar: '
-                + (err?.error?.detail || 'contraseña actual incorrecta.');
-              this.adminPerfilRef?.finalizarEdicion(false);
-              setTimeout(() => this.mensajeError = '', 4000);
-              this.cdr.detectChanges();
-            }
-          });
-        } else {
-          // Caso: solo perfil, sin cambio de contraseña.
-          this.adminPerfilRef?.finalizarEdicion(false);
-          this.mensajeExito = 'Perfil actualizado correctamente.'; setTimeout(() => this.mensajeExito = '', 3000);
-          this.cdr.detectChanges();
-        }
       },
       error: () => {
-        // Caso: el perfil falla -> nunca se intenta el cambio de
-        // contraseña, aunque se hubiera solicitado.
         this.mensajeError = 'No se pudo actualizar el perfil.'; setTimeout(() => this.mensajeError = '', 3000);
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // Cambio de contraseña: mismo modal que el dashboard de Estudiante (valida y pide confirmar)
+  modalPasswordAdminAbierto = false;
+  guardandoPasswordAdmin = false;
+  errorPasswordAdmin = '';
+
+  abrirModalPasswordAdmin(): void { this.errorPasswordAdmin = ''; this.modalPasswordAdminAbierto = true; }
+  cerrarModalPasswordAdmin(): void { if (!this.guardandoPasswordAdmin) this.modalPasswordAdminAbierto = false; }
+
+  cambiarPasswordAdmin(datos: { actual: string; nueva: string }): void {
+    if (this.guardandoPasswordAdmin) return;
+    this.guardandoPasswordAdmin = true;
+    this.errorPasswordAdmin = '';
+    this.http.patch(`${API}/configuracion-centro/cambiar-password`, {
+      contrasena_actual: datos.actual, contrasena_nueva: datos.nueva
+    }).subscribe({
+      next: (res) => {
+        guardarTokenRenovado(res);
+        this.guardandoPasswordAdmin = false;
+        this.modalPasswordAdminAbierto = false;
+        this.mensajeExito = 'Contraseña actualizada correctamente.'; setTimeout(() => this.mensajeExito = '', 3000);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.guardandoPasswordAdmin = false;
+        this.errorPasswordAdmin = err?.error?.detail || 'No se pudo cambiar la contraseña.';
         this.cdr.detectChanges();
       }
     });

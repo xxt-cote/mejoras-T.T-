@@ -22,7 +22,6 @@ from app.routers.usuarios import router as usuarios_router
 from app.routers.capacidades_clinicas import router as capacidades_clinicas_router
 from app.routers.documentos_clinicos import router as documentos_clinicos_router
 from app.routers.admin_permisos_usuario import router as admin_permisos_usuario_router
-from app.routers.firma_profesional import router as firma_profesional_router
 from app.routers.ausencias import router as ausencias_router
 from app.routers.cierres_centro import router as cierres_centro_router
 from app.routers.recuperar_password import router as recuperar_password_router
@@ -99,7 +98,6 @@ app.include_router(usuarios_router)
 app.include_router(capacidades_clinicas_router)  # SA-11.2
 app.include_router(admin_capacidades_clinicas_router)  # administración de capacidades por especialidad
 app.include_router(recuperar_password_router)  # olvidé mi contraseña (público)
-app.include_router(firma_profesional_router)  # firma manuscrita digitalizada del profesional
 app.include_router(cierres_centro_router)  # cierre del centro por rango de fechas
 app.include_router(ausencias_router)  # vacaciones, permisos, licencias y faltas del personal
 app.include_router(documentos_clinicos_router)  # recetas, justificativos y validación pública

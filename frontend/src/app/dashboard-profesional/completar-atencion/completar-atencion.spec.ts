@@ -199,7 +199,7 @@ describe('CompletarAtencionComponent', () => {
 
   it('la emisión no ofrece registrar firma gráfica', () => {
     const { fixture } = crear(TODAS);
-    expect(fixture.nativeElement.querySelector('app-mi-firma')).toBeNull();
+    expect(((fixture.nativeElement as HTMLElement).textContent ?? '')).not.toMatch(/\bfirma\b/i);
   });
   it('al activar la receta avisa que no sirve para estupefacientes ni psicotrópicos', async () => {
     const { fixture } = crear(TODAS);

@@ -1225,10 +1225,6 @@ tr.fila-urgente { background: #fff6f5; }
 .perfil-acciones-edicion .btn-cancelar-modal { flex-shrink: 0; }
 
 /* Campo contraseña con ojo */
-.password-wrap { position: relative; display: flex; align-items: center; }
-.password-wrap input { flex: 1; padding-right: 36px; }
-.btn-ojo { position: absolute; right: 8px; background: none; border: none; cursor: pointer; color: #87919a; display: flex; align-items: center; justify-content: center; padding: 4px; transition: color .15s; }
-.btn-ojo:hover { color: #0d9488; }
 
 /* Auditoría */
 .auditoria-filtros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -1540,8 +1536,6 @@ tr.fila-urgente { background: #fff6f5; }
 .dashboard.tema-oscuro .cgr-campo label { color: #2dd4bf; }
 .dashboard.tema-oscuro .cgr-campo select, .dashboard.tema-oscuro .cgr-campo input { background: #2d3b52; border-color: rgba(243,156,18,0.35); color: #e6edf3; }
 .dashboard.tema-oscuro .btn-cgr.secondary { background: #2d3b52; color: #2dd4bf; border-color: #0d9488; }
-.dashboard.tema-oscuro .btn-ojo { color: #8b96a8; }
-.dashboard.tema-oscuro .btn-ojo:hover { color: #4f8ef7; }
 .dashboard.tema-oscuro .perfil-foto-preview { border-color: #3a4a63; }
 .dashboard.tema-oscuro .btn-subir-foto { background: #2d3b52; border-color: #4f8ef7; color: #4f8ef7; }
 .dashboard.tema-oscuro .topbar-perfil { border-color: #3a4a63; }
@@ -1813,3 +1807,13 @@ tr.fila-urgente { background: #fff6f5; }
 /* Pantallas grandes: mismo ancho de menú que Estudiante y Profesional */
 @media (min-width: 1920px) { .sidebar { width: 260px; } }
 @media (min-width: 2560px) { .sidebar { width: 290px; } }
+
+.perfil-ayuda { display: block; margin-top: 6px; font-size: 12px; color: var(--admin-text-secondary); }
+
+/* Campo de contraseña con ojo (alta de administradores) */
+.password-wrap { position: relative; display: flex; align-items: center; }
+.password-wrap input { flex: 1; padding-right: 36px; }
+.btn-ojo { position: absolute; right: 8px; background: none; border: none; cursor: pointer; color: #87919a; display: flex; align-items: center; justify-content: center; padding: 4px; transition: color .15s; }
+.btn-ojo:hover { color: #0d9488; }
+.dashboard.tema-oscuro .btn-ojo { color: #8b96a8; }
+.dashboard.tema-oscuro .btn-ojo:hover { color: #4f8ef7; }

@@ -17,7 +17,6 @@ from sqlalchemy.pool import StaticPool
 
 import app.models.init  # noqa: F401
 import app.models.solicitud_horario  # noqa: F401
-import app.models.firma_profesional  # noqa: F401
 import app.models.seguridad_cuenta  # noqa: F401
 
 from app.database import Base, get_db
