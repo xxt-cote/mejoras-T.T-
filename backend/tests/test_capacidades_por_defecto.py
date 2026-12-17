@@ -13,7 +13,12 @@ from app.database import Base
 from app.models.especialidad_capability import EspecialidadCapability
 from app.services.capacidades_por_defecto import capacidades_efectivas_profesional, capacidades_por_defecto
 
-TODAS = {"registrar_medicamento_suministrado", "emitir_receta", "emitir_justificativo"}
+TODAS = {
+    "registrar_medicamento_suministrado",
+    "emitir_receta", "anular_receta", "reemitir_receta",
+    "emitir_justificativo", "anular_justificativo", "reemitir_justificativo",
+}
+SOLO_JUSTIFICATIVO = {"emitir_justificativo", "anular_justificativo", "reemitir_justificativo"}
 
 
 @pytest.mark.parametrize("especialidad", [
@@ -28,7 +33,7 @@ def test_especialidades_que_recetan_traen_las_tres(especialidad):
     "Psicología", "Kinesiología", "Nutrición y Dietética", "Fonoaudiología", "Terapia Ocupacional", "Matrona",
 ])
 def test_especialidades_que_no_recetan_solo_certifican(especialidad):
-    assert capacidades_por_defecto(especialidad) == {"emitir_justificativo"}
+    assert capacidades_por_defecto(especialidad) == SOLO_JUSTIFICATIVO
 
 
 @pytest.mark.parametrize("especialidad", ["Enfermería", "Enfermeria", "Administración", "Cualquier cosa", "", None, "   "])
@@ -43,7 +48,8 @@ def test_las_autorizaciones_adicionales_se_suman_a_lo_de_fabrica():
     assert capacidades_efectivas_profesional("Enfermería", db) == []
     db.add(EspecialidadCapability(especialidad_normalizada="enfermeria", capability="emitir_receta", activo=True))
     db.commit()
-    assert capacidades_efectivas_profesional("Enfermería", db) == ["emitir_receta"]            # supervisada
-    assert capacidades_efectivas_profesional("Psicología", db) == ["emitir_justificativo"]     # de fábrica
+    # supervisada: «emitir receta» trae consigo anular y reemitir mientras no se separen
+    assert capacidades_efectivas_profesional("Enfermería", db) == ["anular_receta", "emitir_receta", "reemitir_receta"]
+    assert capacidades_efectivas_profesional("Psicología", db) == sorted(SOLO_JUSTIFICATIVO)   # de fábrica
     db.close()
     engine.dispose()

@@ -10,6 +10,8 @@ const API = environment.apiUrl;
 export const CAP_MEDICAMENTO_SUMINISTRADO = 'registrar_medicamento_suministrado';
 export const CAP_RECETA = 'emitir_receta';
 export const CAP_JUSTIFICATIVO = 'emitir_justificativo';
+export const CAP_REEMITIR_RECETA = 'reemitir_receta';
+export const CAP_REEMITIR_JUSTIFICATIVO = 'reemitir_justificativo';
 
 export interface PacienteAtencion { nombre: string; rut?: string; carrera?: string; }
 
@@ -72,6 +74,8 @@ export class CompletarAtencionComponent implements OnInit, OnDestroy {
   @Input({ required: true }) cita: any;
   @Input({ required: true }) profId!: number;
   @Input() paciente: PacienteAtencion = { nombre: '—' };
+  /** Si viene, la pantalla solo reemite ese documento (tras anular uno): sin registro de atención ni el otro documento. */
+  @Input() reemitir: 'receta' | 'justificativo' | null = null;
 
   @Output() completada = new EventEmitter<DocumentoEmitido[]>();
   @Output() cancelar   = new EventEmitter<void>();
@@ -103,9 +107,11 @@ export class CompletarAtencionComponent implements OnInit, OnDestroy {
 
   // ── ciclo de vida ────────────────────────────────────────────────────
   ngOnInit(): void {
-    this.observaciones = this.cita?.observaciones_atencion || '';
-    this.medicamento   = this.cita?.medicamento || '';
+    this.observaciones = this.reemitir ? '' : (this.cita?.observaciones_atencion || '');
+    this.medicamento   = this.reemitir ? '' : (this.cita?.medicamento || '');
     this.recuperarBorrador();
+    if (this.reemitir === 'receta') this.recetaActiva = true;
+    if (this.reemitir === 'justificativo') this.justActiva = true;
 
     this.http.get<{ capacidades: string[] }>(`${API}/profesional/capacidades-clinicas`).subscribe({
       next: (r) => { this.capacidades = new Set(r?.capacidades ?? []); this.sanearSegunCapacidades(); this.cdr.detectChanges(); },
@@ -123,9 +129,15 @@ export class CompletarAtencionComponent implements OnInit, OnDestroy {
 
   // ── capacidades ──────────────────────────────────────────────────────
   get cargandoCapacidades(): boolean { return this.capacidades === null; }
-  get puedeMedicamento(): boolean { return !!this.capacidades?.has(CAP_MEDICAMENTO_SUMINISTRADO); }
-  get puedeReceta(): boolean      { return !!this.capacidades?.has(CAP_RECETA); }
-  get puedeJustificativo(): boolean { return !!this.capacidades?.has(CAP_JUSTIFICATIVO); }
+  get puedeMedicamento(): boolean { return !this.reemitir && !!this.capacidades?.has(CAP_MEDICAMENTO_SUMINISTRADO); }
+  get puedeReceta(): boolean {
+    if (this.reemitir && this.reemitir !== 'receta') return false;
+    return !!this.capacidades?.has(this.reemitir ? CAP_REEMITIR_RECETA : CAP_RECETA);
+  }
+  get puedeJustificativo(): boolean {
+    if (this.reemitir && this.reemitir !== 'justificativo') return false;
+    return !!this.capacidades?.has(this.reemitir ? CAP_REEMITIR_JUSTIFICATIVO : CAP_JUSTIFICATIVO);
+  }
   get sinDocumentosHabilitados(): boolean {
     return this.capacidades !== null && !this.puedeReceta && !this.puedeJustificativo;
   }
@@ -210,8 +222,9 @@ export class CompletarAtencionComponent implements OnInit, OnDestroy {
 
   /** Cuerpo del PATCH /completar. Solo incluye lo que está activo y permitido. */
   construirPayload(): any {
+    // Al reemitir no se toca el registro de la atención ya guardado: solo viaja el documento.
     const body: any = {
-      observaciones_atencion: this.o(this.observaciones),
+      observaciones_atencion: this.reemitir ? null : this.o(this.observaciones),
       medicamento: this.puedeMedicamento ? this.o(this.medicamento) : null
     };
 
@@ -276,7 +289,7 @@ export class CompletarAtencionComponent implements OnInit, OnDestroy {
   }
 
   // ── borrador (sessionStorage) ────────────────────────────────────────
-  private get claveBorrador(): string { return `sesaes_borrador_atencion_${this.cita?.id}`; }
+  private get claveBorrador(): string { return `sesaes_borrador_atencion_${this.cita?.id}${this.reemitir ? '_reemision_' + this.reemitir : ''}`; }
 
   private recuperarBorrador(): void {
     try {

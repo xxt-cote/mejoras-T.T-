@@ -117,7 +117,9 @@ def test_un_profesional_muestra_permisos_del_rol_y_capacidades_de_su_especialida
     assert {p["grupo"] for p in d["permisos"]} == {"Atención clínica"}
     cap = d["capacidades_clinicas"]
     assert cap["especialidad"] == "Medicina General"
-    assert {c["valor"] for c in cap["capacidades"]} == {"emitir_receta", "emitir_justificativo", "registrar_medicamento_suministrado"}
+    assert {c["valor"] for c in cap["capacidades"]} == {
+        "emitir_receta", "anular_receta", "reemitir_receta", "emitir_justificativo", "anular_justificativo",
+        "reemitir_justificativo", "registrar_medicamento_suministrado"}
 
 
 def test_las_capacidades_reflejan_lo_que_el_superadmin_retiro(ctx):

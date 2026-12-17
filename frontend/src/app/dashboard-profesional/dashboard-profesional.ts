@@ -1065,7 +1065,18 @@ limpiarFiltrosAtenciones(): void {
     this.modalCompletarAbierto = true;
   }
 
-  cerrarModalCompletar(): void { this.modalCompletarAbierto = false; this.citaParaCompletar = null; }
+  cerrarModalCompletar(): void { this.modalCompletarAbierto = false; this.citaParaCompletar = null; this.reemisionTipo = null; }
+
+  /** Tipo de documento que se está reemitiendo (null = flujo normal de completar la atención). */
+  reemisionTipo: 'receta' | 'justificativo' | null = null;
+
+  /** Desde la ficha: emitir un documento nuevo en reemplazo de uno anulado de esa atención. */
+  abrirReemision(cita: any, doc: { tipo: string }): void {
+    if (!this.puedeGestionarCita(cita) || (doc.tipo !== 'receta' && doc.tipo !== 'justificativo')) return;
+    this.reemisionTipo = doc.tipo;
+    this.citaParaCompletar = cita;
+    this.modalCompletarAbierto = true;
+  }
 
   /** Datos del paciente para la pantalla: desde la cita (listas) o desde la ficha abierta. */
   get pacienteParaCompletar(): PacienteAtencion {
@@ -1079,14 +1090,18 @@ limpiarFiltrosAtenciones(): void {
   }
 
   onAtencionCompletada(documentos: DocumentoEmitido[]): void {
+    const eraReemision = this.reemisionTipo !== null;
     this.cerrarModalCompletar();
+    if (eraReemision) this.recargarFicha();
     this.cargarAtenciones();
     this.cargarEstadisticasDia();
     this.cargarDocumentosHoy();
     this.cargarCitasHoy();
     this.cargarCitasSinCerrar();
     this.refrescarCitasPendientesSiCorresponde();
-    this.mensajeExito = documentos.length
+    this.mensajeExito = eraReemision
+      ? `Se reemitió ${documentos.map(d => d.nombre_tipo.toLowerCase()).join(' y ') || 'el documento'} y se envió al estudiante.`
+      : documentos.length
       ? `Atención completada. Se emitió${documentos.length > 1 ? 'ron' : ''} ${documentos.map(d => d.nombre_tipo.toLowerCase()).join(' y ')} y se envió al estudiante.`
       : 'Atención completada correctamente.';
     this.cdr.detectChanges();

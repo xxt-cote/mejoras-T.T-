@@ -39,7 +39,7 @@ from app.models.documento_clinico import (
 from app.models.profesional import Profesional
 from app.models.usuario import Usuario
 from app.rbac.clinical_capabilities import ClinicalCapability
-from app.services.capacidades_por_defecto import capacidades_efectivas_profesional
+from app.services.capacidades_personales import tiene_capacidad
 
 # Sin 0, O, 1, I, L: se pueden leer y teclear sin confundirlos.
 _ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -49,6 +49,15 @@ _CAPACIDAD_POR_TIPO = {
     TIPO_RECETA: ClinicalCapability.EMITIR_RECETA,
     TIPO_JUSTIFICATIVO: ClinicalCapability.EMITIR_JUSTIFICATIVO,
 }
+_CAPACIDAD_ANULAR = {
+    TIPO_RECETA: ClinicalCapability.ANULAR_RECETA,
+    TIPO_JUSTIFICATIVO: ClinicalCapability.ANULAR_JUSTIFICATIVO,
+}
+_CAPACIDAD_REEMITIR = {
+    TIPO_RECETA: ClinicalCapability.REEMITIR_RECETA,
+    TIPO_JUSTIFICATIVO: ClinicalCapability.REEMITIR_JUSTIFICATIVO,
+}
+_PLURAL = {TIPO_RECETA: "recetas", TIPO_JUSTIFICATIVO: "justificativos"}
 _NOMBRE_TIPO = {
     TIPO_RECETA: "Receta médica",
     TIPO_JUSTIFICATIVO: "Justificativo médico",
@@ -158,14 +167,30 @@ def url_validacion(folio: str) -> str:
 # ══════════════════════════════════════
 # Emisión
 # ══════════════════════════════════════
-def _exigir_capacidad(db: Session, prof: Profesional, tipo: str) -> None:
-    capacidades = capacidades_efectivas_profesional(prof.especialidad, db)
-    if _CAPACIDAD_POR_TIPO[tipo].value not in capacidades:
-        etiqueta = "recetas" if tipo == TIPO_RECETA else "justificativos"
+def _ultimo_anulado(db: Session, cita_id: int, tipo: str) -> Optional[DocumentoClinico]:
+    return db.query(DocumentoClinico).filter(
+        DocumentoClinico.cita_id == cita_id,
+        DocumentoClinico.tipo == tipo,
+        DocumentoClinico.estado == ESTADO_ANULADO,
+    ).order_by(DocumentoClinico.id.desc()).first()
+
+
+def _exigir_capacidad(db: Session, prof: Profesional, tipo: str, cita_id: int) -> None:
+    """Emitir un documento nuevo exige «emitir»; emitir uno en reemplazo de uno anulado exige «reemitir»."""
+    if _ultimo_anulado(db, cita_id, tipo) is not None:
+        capacidad, verbo = _CAPACIDAD_REEMITIR[tipo], "reemitir"
+    else:
+        capacidad, verbo = _CAPACIDAD_POR_TIPO[tipo], "emitir"
+    if not tiene_capacidad(prof, capacidad.value, db):
         raise HTTPException(
             status_code=403,
-            detail=f"Tu especialidad no tiene la capacidad clínica para emitir {etiqueta}.",
+            detail=f"No tienes la capacidad clínica para {verbo} {_PLURAL[tipo]}.",
         )
+
+
+def exigir_capacidad_anular(db: Session, prof: Profesional, tipo: str) -> None:
+    if not tiene_capacidad(prof, _CAPACIDAD_ANULAR[tipo].value, db):
+        raise HTTPException(status_code=403, detail=f"No tienes la capacidad clínica para anular {_PLURAL[tipo]}.")
 
 
 def _exigir_sin_vigente(db: Session, cita_id: int, tipo: str) -> None:
@@ -187,13 +212,13 @@ def validar_emision(db: Session, prof: Profesional, receta, justificativo, cita_
     nada. completar_cita las llama antes de tocar la cita.
     """
     if receta is not None:
-        _exigir_capacidad(db, prof, TIPO_RECETA)
+        _exigir_capacidad(db, prof, TIPO_RECETA, cita_id)
         from app.tiempo import ahora_local
         if receta.valida_hasta < ahora_local().date():
             raise HTTPException(status_code=400, detail='La fecha límite de uso de la receta no puede ser anterior a su emisión.')
         _exigir_sin_vigente(db, cita_id, TIPO_RECETA)
     if justificativo is not None:
-        _exigir_capacidad(db, prof, TIPO_JUSTIFICATIVO)
+        _exigir_capacidad(db, prof, TIPO_JUSTIFICATIVO, cita_id)
         _exigir_sin_vigente(db, cita_id, TIPO_JUSTIFICATIVO)
 
 
@@ -268,6 +293,7 @@ def emitir_documentos(
 
     for tipo, contenido in pedidos:
         folio = generar_folio(db)
+        previo = _ultimo_anulado(db, cita.id, tipo)
         doc = DocumentoClinico(
             tipo=tipo,
             folio=folio,
@@ -277,6 +303,7 @@ def emitir_documentos(
             contenido=contenido,
             huella_sha256=calcular_huella(tipo, folio, cita.id, contenido),
             estado=ESTADO_VIGENTE,
+            reemplaza_folio=previo.folio if previo is not None else None,
         )
         db.add(doc)
         db.flush()  # reserva el folio dentro de la transacción
@@ -328,6 +355,7 @@ def resumen_documento(doc: DocumentoClinico) -> dict:
         "folio": doc.folio,
         "estado": doc.estado,
         "emitido_en": doc.contenido.get("emitido_en") if isinstance(doc.contenido, dict) else None,
+        "reemplaza_folio": doc.reemplaza_folio,
     }
 
 

@@ -44,6 +44,7 @@ class DocumentoClinico(Base):
     motivo_anulacion  = Column(String, nullable=True)
     emitido_en        = Column(DateTime(timezone=True), server_default=func.now())
     anulado_en        = Column(DateTime(timezone=True), nullable=True)
+    reemplaza_folio   = Column(String, nullable=True)   # folio del documento anulado al que reemplaza (reemisión)
 
     cita        = relationship("Cita")
     profesional = relationship("Profesional")

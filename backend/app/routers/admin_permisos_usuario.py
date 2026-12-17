@@ -27,7 +27,7 @@ from app.rbac.etiquetas_permisos import ETIQUETAS_PERMISOS, ORDEN_GRUPOS
 from app.rbac.permissions import Permission, ROLE_DEFAULT_PERMISSIONS, has_permission
 from app.rbac.roles import Role, normalizar_rol
 from app.routers.admin_capacidades_clinicas import CATALOGO_CAPACIDADES
-from app.services.capacidades_por_defecto import capacidades_efectivas_profesional
+from app.services.capacidades_personales import capacidades_efectivas_de_profesional
 
 router = APIRouter(prefix="/admin/usuarios", tags=["admin-permisos-usuario"])
 
@@ -52,13 +52,13 @@ def _capacidades_clinicas(db: Session, usuario: Usuario) -> dict | None:
     prof = db.query(Profesional).filter(Profesional.usuario_id == usuario.id).first()
     if prof is None:
         return None
-    vigentes = set(capacidades_efectivas_profesional(prof.especialidad, db))
+    vigentes = set(capacidades_efectivas_de_profesional(prof, db))
     return {
         "especialidad": prof.especialidad,
         "capacidades": [
             {"valor": c.value, "nombre": nombre, "descripcion": desc}
-            for c, nombre, desc, activa in CATALOGO_CAPACIDADES
-            if activa and c.value in vigentes
+            for c, nombre, desc in CATALOGO_CAPACIDADES
+            if c.value in vigentes
         ],
     }
 

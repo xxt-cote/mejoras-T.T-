@@ -24,8 +24,13 @@ from app.routers import admin
 from app.security import create_access_token
 from app.services.capacidades_por_defecto import capacidades_por_defecto
 
-TODAS = {"registrar_medicamento_suministrado", "emitir_receta", "emitir_justificativo"}
-SOLO_JUSTIFICATIVO = {"emitir_justificativo"}
+# Quien emite un documento parte pudiendo anularlo y reemitirlo (ver capacidades_por_defecto).
+TODAS = {
+    "registrar_medicamento_suministrado",
+    "emitir_receta", "anular_receta", "reemitir_receta",
+    "emitir_justificativo", "anular_justificativo", "reemitir_justificativo",
+}
+SOLO_JUSTIFICATIVO = {"emitir_justificativo", "anular_justificativo", "reemitir_justificativo"}
 
 
 # ── 1. Reglas por especialidad ────────────────────────────────────────────
@@ -51,7 +56,7 @@ def test_cargos_que_no_prescriben_no_reciben_nada(especialidad):
     "Gastroenterología Adulto", "Oftalmología", "Especialista en Medicina Interna",
     "MEDICINA-GENERAL", "Medicina_General", "Medicina\u200b General",   # separadores y caracteres invisibles
 ])
-def test_las_especialidades_que_prescriben_siguen_recibiendo_las_tres(especialidad):
+def test_las_especialidades_que_prescriben_siguen_recibiendo_todo_lo_de_fabrica(especialidad):
     assert capacidades_por_defecto(especialidad) == TODAS, repr(especialidad)
 
 

@@ -44,9 +44,27 @@ from app.services.clinical_capabilities_service import resolver_capacidades_efec
 _COMPLETAS = frozenset({
     ClinicalCapability.REGISTRAR_MEDICAMENTO_SUMINISTRADO.value,
     ClinicalCapability.EMITIR_RECETA.value,
+    ClinicalCapability.ANULAR_RECETA.value,
+    ClinicalCapability.REEMITIR_RECETA.value,
     ClinicalCapability.EMITIR_JUSTIFICATIVO.value,
+    ClinicalCapability.ANULAR_JUSTIFICATIVO.value,
+    ClinicalCapability.REEMITIR_JUSTIFICATIVO.value,
 })
-_SOLO_JUSTIFICATIVO = frozenset({ClinicalCapability.EMITIR_JUSTIFICATIVO.value})
+_SOLO_JUSTIFICATIVO = frozenset({
+    ClinicalCapability.EMITIR_JUSTIFICATIVO.value,
+    ClinicalCapability.ANULAR_JUSTIFICATIVO.value,
+    ClinicalCapability.REEMITIR_JUSTIFICATIVO.value,
+})
+
+# Quien emite un tipo de documento parte pudiendo anularlo y reemitirlo. Esto solo se aplica mientras
+# la especialidad no tenga una regla propia para esa acción (instalaciones anteriores a esta pantalla):
+# en cuanto el superadmin la guarda, queda explícita y deja de seguirse a "emitir".
+_ACCIONES_DE_DOCUMENTO = {
+    ClinicalCapability.EMITIR_RECETA.value: (
+        ClinicalCapability.ANULAR_RECETA.value, ClinicalCapability.REEMITIR_RECETA.value),
+    ClinicalCapability.EMITIR_JUSTIFICATIVO.value: (
+        ClinicalCapability.ANULAR_JUSTIFICATIVO.value, ClinicalCapability.REEMITIR_JUSTIFICATIVO.value),
+}
 
 # Capacidades que equivalen a prescribir: asignarlas o quitarlas es decisión del superadmin.
 CAPACIDADES_DE_PRESCRIPCION = frozenset({
@@ -119,4 +137,12 @@ def capacidades_retiradas(especialidad: str | None, db: Session) -> frozenset[st
 def capacidades_efectivas_profesional(especialidad: str | None, db: Session) -> list[str]:
     """Lo que trae la especialidad de fábrica, menos lo retirado, más las autorizaciones adicionales vigentes."""
     vigentes_de_fabrica = capacidades_por_defecto(especialidad) - capacidades_retiradas(especialidad, db)
-    return sorted(vigentes_de_fabrica | set(resolver_capacidades_efectivas(especialidad, db)))
+    efectivas = set(vigentes_de_fabrica) | set(resolver_capacidades_efectivas(especialidad, db))
+    clave = normalizar_especialidad(especialidad)
+    if clave:
+        explicitas = {c for (c,) in db.query(EspecialidadCapability.capability).filter(
+            EspecialidadCapability.especialidad_normalizada == clave).all()}
+        for emitir, acciones in _ACCIONES_DE_DOCUMENTO.items():
+            if emitir in efectivas:
+                efectivas.update(a for a in acciones if a not in explicitas)
+    return sorted(efectivas)

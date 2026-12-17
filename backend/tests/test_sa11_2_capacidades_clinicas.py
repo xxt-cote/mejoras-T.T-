@@ -130,13 +130,13 @@ def test_no_existen_permisos_clinicos_nuevos_en_permission():
 # C. resolver_capacidades_efectivas
 # ══════════════════════════════════════════════════════════════════
 def test_especialidad_con_regla_valida_recibe_capability(db):
-    _regla(db, "odontologia", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
+    _regla(db, "odontologia", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
     resultado = resolver_capacidades_efectivas("Odontología", db)
-    assert resultado == [ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value]
+    assert resultado == [ClinicalCapability.REEMITIR_JUSTIFICATIVO.value]
 
 
 def test_especialidad_sin_regla_devuelve_lista_vacia(db):
-    _regla(db, "odontologia", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
+    _regla(db, "odontologia", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
     assert resolver_capacidades_efectivas("Kinesiología", db) == []
 
 
@@ -145,7 +145,7 @@ def test_especialidad_none_devuelve_lista_vacia(db):
 
 
 def test_regla_inactiva_no_se_concede(db):
-    _regla(db, "psicologia", ClinicalCapability.EMITIR_CERTIFICADO.value, activo=False)
+    _regla(db, "psicologia", ClinicalCapability.ANULAR_JUSTIFICATIVO.value, activo=False)
     assert resolver_capacidades_efectivas("Psicología", db) == []
 
 
@@ -163,25 +163,25 @@ def test_capability_desconocida_no_bloquea_las_demas_reglas_validas(db):
 def test_orden_de_capacidades_es_deterministico_por_capability(db):
     # Se insertan deliberadamente en un orden que NO coincide con el
     # orden alfabético de `capability` (ni, por lo tanto, con el orden
-    # de creación/IDs): EMITIR_RECETA primero, luego EMITIR_CERTIFICADO,
-    # luego EMITIR_ORDEN_EXAMEN. Si el resultado dependiera del orden de
+    # de creación/IDs): EMITIR_RECETA primero, luego ANULAR_JUSTIFICATIVO,
+    # luego REEMITIR_RECETA. Si el resultado dependiera del orden de
     # inserción (IDs) o de un plan de consulta no determinista, este
     # test lo detectaría — el resultado debe depender únicamente del
     # contenido (`capability` ASC), no de cuándo se creó cada regla.
     _regla(db, "medicina general", ClinicalCapability.EMITIR_RECETA.value)
-    _regla(db, "medicina general", ClinicalCapability.EMITIR_CERTIFICADO.value)
-    _regla(db, "medicina general", ClinicalCapability.EMITIR_ORDEN_EXAMEN.value)
+    _regla(db, "medicina general", ClinicalCapability.ANULAR_JUSTIFICATIVO.value)
+    _regla(db, "medicina general", ClinicalCapability.REEMITIR_RECETA.value)
 
     esperado = sorted([
         ClinicalCapability.EMITIR_RECETA.value,
-        ClinicalCapability.EMITIR_CERTIFICADO.value,
-        ClinicalCapability.EMITIR_ORDEN_EXAMEN.value,
+        ClinicalCapability.ANULAR_JUSTIFICATIVO.value,
+        ClinicalCapability.REEMITIR_RECETA.value,
     ])
     assert esperado == [
-        ClinicalCapability.EMITIR_CERTIFICADO.value,
-        ClinicalCapability.EMITIR_ORDEN_EXAMEN.value,
+        ClinicalCapability.ANULAR_JUSTIFICATIVO.value,
         ClinicalCapability.EMITIR_RECETA.value,
-    ]  # confirma que el orden de inserción difiere del alfabético esperado
+        ClinicalCapability.REEMITIR_RECETA.value,
+    ]  # el orden de inserción (receta, anular, reemitir) difiere del alfabético esperado
 
     # Se repite la llamada varias veces: el orden no debe variar entre
     # invocaciones (si dependiera de un plan de consulta no determinista,
@@ -216,18 +216,18 @@ def test_activo_no_tiene_default_y_debe_indicarse_explicitamente(db):
 def test_profesional_obtiene_solo_sus_propias_capacidades(db):
     _usuario_profesional(db, usuario_id=10)
     _profesional(db, prof_id=5, usuario_id=10, especialidad="Enfermería")
-    _regla(db, "enfermeria", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
+    _regla(db, "enfermeria", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
 
     # otro profesional, otra especialidad — no debe filtrarse
     _usuario_profesional(db, usuario_id=11)
     _profesional(db, prof_id=6, usuario_id=11, especialidad="Psicología")
-    _regla(db, "psicologia", ClinicalCapability.EMITIR_CERTIFICADO.value)
+    _regla(db, "psicologia", ClinicalCapability.ANULAR_JUSTIFICATIVO.value)
 
     resultado = m.obtener_mis_capacidades_clinicas(
         db=db,
         current_user={"id": 10, "rol": "profesional"},
     )
-    assert resultado == {"capacidades": [ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value]}
+    assert resultado == {"capacidades": [ClinicalCapability.REEMITIR_JUSTIFICATIVO.value]}
 
 
 def test_endpoint_nunca_acepta_profesional_id_externo():
@@ -265,7 +265,7 @@ def test_admin_no_se_transforma_en_profesional_por_coincidencia_de_id(db):
     """
     _usuario_profesional(db, usuario_id=10, rol="profesional")
     _profesional(db, prof_id=5, usuario_id=10, especialidad="Odontología")
-    _regla(db, "odontologia", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
+    _regla(db, "odontologia", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
 
     with pytest.raises(HTTPException) as exc:
         m.obtener_mis_capacidades_clinicas(
@@ -301,13 +301,13 @@ def test_profesional_sin_fila_profesional_asociada_es_fail_closed(db):
 def test_profesional_con_exactamente_una_asociacion_resuelve_normalmente(db):
     _usuario_profesional(db, usuario_id=30, rol="profesional")
     _profesional(db, prof_id=40, usuario_id=30, especialidad="Enfermería")
-    _regla(db, "enfermeria", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
+    _regla(db, "enfermeria", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
 
     resultado = m.obtener_mis_capacidades_clinicas(
         db=db,
         current_user={"id": 30, "rol": "profesional"},
     )
-    assert resultado == {"capacidades": [ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value]}
+    assert resultado == {"capacidades": [ClinicalCapability.REEMITIR_JUSTIFICATIVO.value]}
 
 
 def test_profesional_con_dos_filas_asociadas_al_mismo_usuario_es_fail_closed(db):
@@ -321,8 +321,8 @@ def test_profesional_con_dos_filas_asociadas_al_mismo_usuario_es_fail_closed(db)
     _usuario_profesional(db, usuario_id=50, rol="profesional")
     _profesional(db, prof_id=60, usuario_id=50, especialidad="Odontología")
     _profesional(db, prof_id=61, usuario_id=50, especialidad="Psicología")
-    _regla(db, "odontologia", ClinicalCapability.GESTIONAR_FICHA_ODONTOLOGICA.value)
-    _regla(db, "psicologia", ClinicalCapability.EMITIR_CERTIFICADO.value)
+    _regla(db, "odontologia", ClinicalCapability.REEMITIR_JUSTIFICATIVO.value)
+    _regla(db, "psicologia", ClinicalCapability.ANULAR_JUSTIFICATIVO.value)
 
     resultado = m.obtener_mis_capacidades_clinicas(
         db=db,

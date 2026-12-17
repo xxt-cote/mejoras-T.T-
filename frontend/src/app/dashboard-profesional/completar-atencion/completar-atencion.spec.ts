@@ -10,9 +10,10 @@ const API = environment.apiUrl;
 const CITA = { id: 7, fecha: '2026-10-09', hora: '10:30', medicamento: null, observaciones_atencion: null };
 const TODAS = ['registrar_medicamento_suministrado', 'emitir_receta', 'emitir_justificativo'];
 
-function crear(capacidades: string[] | 'error') {
+function crear(capacidades: string[] | 'error', reemitir: 'receta' | 'justificativo' | null = null) {
   const fixture: ComponentFixture<CompletarAtencionComponent> = TestBed.createComponent(CompletarAtencionComponent);
   const c = fixture.componentInstance;
+  c.reemitir = reemitir;
   c.cita = CITA;
   c.profId = 5;
   c.paciente = { nombre: 'Valentina Torres Silva', rut: '19.876.543-2', carrera: 'Estudiante' };
@@ -218,4 +219,42 @@ describe('CompletarAtencionComponent', () => {
   });
 
 
+
+  // ── reemitir un documento tras anular uno ──────────────────────────────
+
+  it('al reemitir exige la capacidad de reemitir y no la de emitir', () => {
+    expect(crear(['emitir_receta'], 'receta').c.puedeReceta).toBe(false);          // emitir no basta
+    expect(crear(['reemitir_receta'], 'receta').c.puedeReceta).toBe(true);
+    expect(crear(['reemitir_receta'], null).c.puedeReceta).toBe(false);            // sin reemitir, se pide «emitir»
+  });
+
+  it('al reemitir solo ofrece ese documento y no el registro de la atención', () => {
+    const { fixture, c } = crear([...TODAS, 'reemitir_receta', 'reemitir_justificativo'], 'receta');
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(c.recetaActiva).toBe(true);
+    expect(c.puedeJustificativo).toBe(false);
+    expect(c.puedeMedicamento).toBe(false);
+    expect(texto).toContain('Reemitir receta');
+    expect(texto).not.toContain('Registro de la atención');
+  });
+
+  it('al reemitir envía solo el documento, sin tocar observaciones ni medicamento ya guardados', () => {
+    const { c, http } = crear(['reemitir_receta'], 'receta');
+    c.recetaValidaHasta = '2099-12-31';
+    c.items = [{ medicamento: 'Amoxicilina 500 mg', dosis: '1 cápsula', via: 'Oral', frecuencia: 'Cada 8 horas', periodo: '7 días', cantidad: '', marca: '', indicacion: '' }];
+    c.irARevisar();
+    c.guardarYCompletar();
+    const req = http.expectOne(`${API}/profesional/5/citas/7/completar`);
+    expect(req.request.body.observaciones_atencion).toBeNull();
+    expect(req.request.body.medicamento).toBeNull();
+    expect(req.request.body.receta.medicamentos).toHaveLength(1);
+    expect(req.request.body.justificativo).toBeUndefined();
+  });
+
+  it('el borrador de una reemisión no se mezcla con el de la atención', () => {
+    const { c } = crear(['reemitir_justificativo'], 'justificativo');
+    c.guardarBorrador(true);
+    expect(sessionStorage.getItem('sesaes_borrador_atencion_7_reemision_justificativo')).not.toBeNull();
+    expect(sessionStorage.getItem('sesaes_borrador_atencion_7')).toBeNull();
+  });
 });

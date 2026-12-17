@@ -57,9 +57,12 @@ class ClinicalCapability(str, Enum):
     REGISTRAR_MEDICAMENTO_SUMINISTRADO = "registrar_medicamento_suministrado"
     EMITIR_RECETA = "emitir_receta"
     EMITIR_JUSTIFICATIVO = "emitir_justificativo"
-    EMITIR_ORDEN_EXAMEN = "emitir_orden_examen"
-    EMITIR_CERTIFICADO = "emitir_certificado"
-    GESTIONAR_FICHA_ODONTOLOGICA = "gestionar_ficha_odontologica"
+    # Anular y reemitir un documento ya emitido. Quien puede emitir un tipo de documento parte
+    # pudiendo anularlo y reemitirlo; el superadmin puede separarlos (ver capacidades_por_defecto).
+    ANULAR_RECETA = "anular_receta"
+    REEMITIR_RECETA = "reemitir_receta"
+    ANULAR_JUSTIFICATIVO = "anular_justificativo"
+    REEMITIR_JUSTIFICATIVO = "reemitir_justificativo"
 
 
 _VALORES_VALIDOS = {c.value for c in ClinicalCapability}

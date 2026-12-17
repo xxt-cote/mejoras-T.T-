@@ -3,7 +3,7 @@
     <span class="material-symbols-outlined dc-icono" aria-hidden="true">{{ d.tipo === 'receta' ? 'prescriptions' : 'description' }}</span>
     <div class="dc-datos">
       <strong>{{ d.nombre_tipo }}</strong>
-      <small>Folio {{ d.folio }}</small>
+      <small>Folio {{ d.folio }}<ng-container *ngIf="d.reemplaza_folio"> · reemplaza al folio {{ d.reemplaza_folio }}</ng-container></small>
     </div>
     <span class="dc-etiqueta" *ngIf="d.estado === 'anulado'">Anulado</span>
 
@@ -11,8 +11,11 @@
       <span class="material-symbols-outlined" aria-hidden="true">download</span>
       {{ descargando === d.id ? 'Descargando…' : 'PDF' }}
     </button>
-    <button type="button" class="dc-btn dc-btn-peligro" *ngIf="modoProfesional && d.estado !== 'anulado'" (click)="pedirAnulacion(d)">
+    <button type="button" class="dc-btn dc-btn-peligro" *ngIf="modoProfesional && puedeAnular(d)" (click)="pedirAnulacion(d)">
       Anular
+    </button>
+    <button type="button" class="dc-btn" *ngIf="modoProfesional && puedeReemitir(d)" (click)="reemitir.emit(d)">
+      Reemitir
     </button>
   </div>
 

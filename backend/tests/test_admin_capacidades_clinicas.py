@@ -49,6 +49,9 @@ def test_solo_quien_gestiona_configuracion_puede_ver_y_cambiar(db):
         assert exc.value.status_code == 403
 
 
+TODAS_DE_FABRICA = ["anular_justificativo", "anular_receta", "emitir_justificativo", "emitir_receta", "reemitir_justificativo", "reemitir_receta", "registrar_medicamento_suministrado"]
+
+
 def test_listado_agrupa_especialidades_normalizadas_y_cuenta_profesionales(db):
     r = m.listar_capacidades(db=db, current_user=SUPER)
     por_clave = {e["clave"]: e for e in r["especialidades"]}
@@ -56,10 +59,9 @@ def test_listado_agrupa_especialidades_normalizadas_y_cuenta_profesionales(db):
     assert por_clave["medicina general"]["profesionales"] == 2          # "Medicina General" y "medicina general"
     assert por_clave["odontologia"]["nombre"] == "Odontología"
     # Lo propio de la profesión viene de fábrica; nada se concede por autorización.
-    assert por_clave["medicina general"]["incluidas"] == ["emitir_justificativo", "emitir_receta", "registrar_medicamento_suministrado"]
-    assert por_clave["odontologia"]["incluidas"] == ["emitir_justificativo", "emitir_receta", "registrar_medicamento_suministrado"]
-    activas = {c["valor"] for c in r["catalogo"] if c["activa_en_sistema"]}
-    assert activas == {"registrar_medicamento_suministrado", "emitir_receta", "emitir_justificativo"}
+    assert por_clave["medicina general"]["incluidas"] == TODAS_DE_FABRICA
+    assert por_clave["odontologia"]["incluidas"] == TODAS_DE_FABRICA
+    assert {c["valor"] for c in r["catalogo"]} == set(TODAS_DE_FABRICA)  # el catálogo solo trae lo que existe
 
 
 def test_otorgar_se_refleja_en_la_resolucion_real_de_capacidades(db):
@@ -77,7 +79,7 @@ def test_retirar_desactiva_la_regla_sin_borrarla_y_se_puede_reactivar(db):
     assert regla.activo is False
     m.actualizar_capacidades("enfermeria", m.CapacidadesIn(capacidades=["emitir_receta"]), db=db, current_user=SUPER)
     assert resolver_capacidades_efectivas("enfermeria", db) == ["emitir_receta"]
-    assert db.query(EspecialidadCapability).count() == 1
+    assert db.query(EspecialidadCapability).filter_by(capability="emitir_receta").count() == 1  # se reactiva, no se duplica
 
 
 def test_rechaza_capacidad_desconocida_y_clave_no_normalizada(db):
@@ -102,7 +104,7 @@ def _listado(db):
 
 
 def test_dejar_lo_de_fabrica_tal_cual_no_crea_reglas(db):
-    m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=["emitir_receta", "emitir_justificativo", "registrar_medicamento_suministrado"]), db=db, current_user=SUPER)
+    m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=TODAS_DE_FABRICA), db=db, current_user=SUPER)
     assert db.query(EspecialidadCapability).count() == 0
 
 
@@ -110,31 +112,32 @@ def test_el_superadmin_puede_retirar_lo_que_la_especialidad_trae_de_fabrica(db):
     m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=["emitir_justificativo"]), db=db, current_user=SUPER)
     fila = _listado(db)["medicina general"]
     assert fila["capacidades"] == ["emitir_justificativo"]
-    assert fila["retiradas"] == ["emitir_receta", "registrar_medicamento_suministrado"]
-    assert fila["incluidas"] == ["emitir_justificativo", "emitir_receta", "registrar_medicamento_suministrado"]
+    otras = [c for c in TODAS_DE_FABRICA if c != "emitir_justificativo"]
+    assert fila["retiradas"] == otras
+    assert fila["incluidas"] == TODAS_DE_FABRICA
     # Queda como regla inactiva (no se borra) y no afecta a otras especialidades.
     inactivas = {r.capability for r in db.query(EspecialidadCapability).filter(EspecialidadCapability.activo.is_(False))}
-    assert inactivas == {"emitir_receta", "registrar_medicamento_suministrado"}
+    assert inactivas == set(otras)
     assert "emitir_receta" in _listado(db)["odontologia"]["capacidades"]
 
 
 def test_retirar_la_receta_bloquea_de_verdad_la_emision_a_esa_especialidad(db):
     from app.services import documento_clinico_service as docs
     prof = db.get(Profesional, 10)
-    docs._exigir_capacidad(db, prof, docs.TIPO_RECETA)  # hoy puede
+    docs._exigir_capacidad(db, prof, docs.TIPO_RECETA, 0)  # hoy puede
     m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=["emitir_justificativo", "registrar_medicamento_suministrado"]), db=db, current_user=SUPER)
     with pytest.raises(HTTPException) as e:
-        docs._exigir_capacidad(db, prof, docs.TIPO_RECETA)
+        docs._exigir_capacidad(db, prof, docs.TIPO_RECETA, 0)
     assert e.value.status_code == 403
-    docs._exigir_capacidad(db, prof, docs.TIPO_JUSTIFICATIVO)  # lo demás sigue
+    docs._exigir_capacidad(db, prof, docs.TIPO_JUSTIFICATIVO, 0)  # lo demás sigue
 
 
 def test_lo_retirado_se_puede_volver_a_dar(db):
     m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=[]), db=db, current_user=SUPER)
     assert _listado(db)["medicina general"]["capacidades"] == []
-    m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=["emitir_receta", "emitir_justificativo", "registrar_medicamento_suministrado"]), db=db, current_user=SUPER)
+    m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=TODAS_DE_FABRICA), db=db, current_user=SUPER)
     fila = _listado(db)["medicina general"]
-    assert fila["capacidades"] == ["emitir_justificativo", "emitir_receta", "registrar_medicamento_suministrado"]
+    assert fila["capacidades"] == TODAS_DE_FABRICA
     assert fila["retiradas"] == []
 
 
@@ -142,4 +145,4 @@ def test_el_cambio_queda_en_auditoria_con_lo_retirado(db):
     from app.models.auditoria import Auditoria
     m.actualizar_capacidades("medicina general", m.CapacidadesIn(capacidades=["emitir_justificativo", "registrar_medicamento_suministrado"]), db=db, current_user=SUPER)
     ev = db.query(Auditoria).order_by(Auditoria.id.desc()).first()
-    assert "medicina general" in ev.detalle and "-[emitir_receta]" in ev.detalle
+    assert "medicina general" in ev.detalle and "emitir_receta" in ev.detalle.split("-[")[1]

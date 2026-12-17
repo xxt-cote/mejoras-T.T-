@@ -277,10 +277,11 @@ toggleSidebarMovil(): void {
     return this.hasPermission('usuarios.gestionar');
   }
 
-  // Capacidades clínicas por especialidad (receta, justificativo...). Mismo
-  // permiso que la configuración global; el backend lo exige igual.
+  // Capacidades clínicas por especialidad y excepciones por persona (emitir, anular y reemitir documentos).
+  // Por ahora solo el SUPERADMIN: el backend lo exige igual, así que a un ADMIN con configuracion.gestionar
+  // ni siquiera se le ofrece la pestaña.
   get puedeConfigCapacidades(): boolean {
-    return this.hasPermission('configuracion.gestionar');
+    return this.puedeVerInicioInstitucional && this.hasPermission('configuracion.gestionar');
   }
 
   get puedeVerAuditoria(): boolean {

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 
 import { DocumentosCitaComponent, DocumentoResumen } from './documentos-cita';
 import { environment } from '../../config';
+import { CapacidadesClinicasService } from '../capacidades-clinicas.service';
 
 const API = environment.apiUrl;
 const docs = (): DocumentoResumen[] => [
@@ -12,12 +13,20 @@ const docs = (): DocumentoResumen[] => [
   { id: 2, tipo: 'justificativo', nombre_tipo: 'Justificativo médico', folio: 'SES-DDDD-EEEE-FFFF', estado: 'anulado' },
 ];
 
-function crear(modoProfesional: boolean) {
+const TODAS = ['anular_receta', 'anular_justificativo', 'reemitir_receta', 'reemitir_justificativo'];
+
+function crear(modoProfesional: boolean, capacidades: string[] = TODAS, documentos: DocumentoResumen[] = docs()) {
+  TestBed.inject(CapacidadesClinicasService).olvidar();   // cada caso parte sin lo guardado
   const fixture = TestBed.createComponent(DocumentosCitaComponent);
-  fixture.componentInstance.documentos = docs();
+  fixture.componentInstance.documentos = documentos;
   fixture.componentInstance.modoProfesional = modoProfesional;
   fixture.detectChanges();
-  return { fixture, c: fixture.componentInstance, http: TestBed.inject(HttpTestingController), el: fixture.nativeElement as HTMLElement };
+  const http = TestBed.inject(HttpTestingController);
+  if (modoProfesional) {
+    http.expectOne(`${API}/profesional/capacidades-clinicas`).flush({ capacidades });
+    fixture.detectChanges();
+  }
+  return { fixture, c: fixture.componentInstance, http, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('DocumentosCitaComponent', () => {
@@ -86,5 +95,38 @@ describe('DocumentosCitaComponent', () => {
     http.expectOne(`${API}/documentos/1/anular`).flush({ detail: 'El documento ya está anulado.' }, { status: 409, statusText: 'Conflict' });
     expect(c.error).toBe('El documento ya está anulado.');
     expect(c.documentos[0].estado).toBe('vigente');
+  });
+
+  it('el profesional solo ve «Anular» si tiene la capacidad de anular ese tipo de documento', () => {
+    expect(crear(true, []).el.querySelectorAll('.dc-btn-peligro')).toHaveLength(0);
+    expect(crear(true, ['anular_justificativo']).el.querySelectorAll('.dc-btn-peligro')).toHaveLength(0);   // el vigente es una receta
+    expect(crear(true, ['anular_receta']).el.querySelectorAll('.dc-btn-peligro')).toHaveLength(1);
+  });
+
+  it('ofrece «Reemitir» en el anulado más reciente solo con la capacidad de reemitir ese tipo', () => {
+    const { el, c } = crear(true);
+    const botones = Array.from(el.querySelectorAll('.dc-btn')).filter(b => b.textContent?.trim() === 'Reemitir');
+    expect(botones).toHaveLength(1);                         // el justificativo anulado; la receta sigue vigente
+    let pedido: DocumentoResumen | null = null;
+    c.reemitir.subscribe(d => pedido = d);
+    (botones[0] as HTMLButtonElement).click();
+    expect(pedido!.id).toBe(2);
+    expect(Array.from(crear(true, ['reemitir_receta']).el.querySelectorAll('.dc-btn')).some(b => b.textContent?.trim() === 'Reemitir')).toBe(false);
+  });
+
+  it('no ofrece reemitir si ya hay uno vigente del mismo tipo, y muestra a cuál reemplaza', () => {
+    const lista: DocumentoResumen[] = [
+      { id: 1, tipo: 'receta', nombre_tipo: 'Receta médica', folio: 'SES-AAAA-BBBB-CCCC', estado: 'anulado' },
+      { id: 3, tipo: 'receta', nombre_tipo: 'Receta médica', folio: 'SES-GGGG-HHHH-IIII', estado: 'vigente', reemplaza_folio: 'SES-AAAA-BBBB-CCCC' },
+    ];
+    const { el } = crear(true, TODAS, lista);
+    expect(Array.from(el.querySelectorAll('.dc-btn')).some(b => b.textContent?.trim() === 'Reemitir')).toBe(false);
+    expect(el.textContent).toContain('reemplaza al folio SES-AAAA-BBBB-CCCC');
+  });
+
+  it('el estudiante nunca ve «Reemitir» ni consulta capacidades', () => {
+    const { el, http } = crear(false);
+    http.expectNone(`${API}/profesional/capacidades-clinicas`);
+    expect(Array.from(el.querySelectorAll('.dc-btn')).some(b => b.textContent?.trim() === 'Reemitir')).toBe(false);
   });
 });

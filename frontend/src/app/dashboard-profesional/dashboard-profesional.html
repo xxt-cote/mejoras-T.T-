@@ -851,7 +851,7 @@
                       <div class="timeline-row-prof" *ngIf="c.motivo_consulta"><label>Motivo</label><p>{{ c.motivo_consulta }}</p></div>
                       <div class="timeline-row-prof" *ngIf="c.observaciones_atencion"><label>Observación</label><p>{{ c.observaciones_atencion }}</p></div>
                       <div class="timeline-row-prof" *ngIf="c.medicamento"><label>Indicaciones</label><p>{{ c.medicamento }}</p></div>
-                      <app-documentos-cita [documentos]="c.documentos" [modoProfesional]="true" (cambio)="recargarFicha()"></app-documentos-cita>
+                      <app-documentos-cita [documentos]="c.documentos" [modoProfesional]="true" (cambio)="recargarFicha()" (reemitir)="abrirReemision(c, $event)"></app-documentos-cita>
                     </div>
                   </div>
                 </div>
@@ -1066,6 +1066,7 @@
     [cita]="citaParaCompletar"
     [profId]="profDbId"
     [paciente]="pacienteParaCompletar"
+    [reemitir]="reemisionTipo"
     (completada)="onAtencionCompletada($event)"
     (cancelar)="cerrarModalCompletar()">
   </app-completar-atencion>

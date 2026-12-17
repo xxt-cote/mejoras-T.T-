@@ -149,7 +149,7 @@ def test_orden_obligatorio_no_hay_mutacion_antes_de_capability():
     solo que el resultado final sea correcto).
     """
     source = inspect.getsource(m.completar_cita)
-    idx_capability = source.index("capacidades_efectivas_profesional")
+    idx_capability = source.index("capacidades_efectivas_de_profesional")
     idx_estado = source.index('cita.estado                 = "completada"')
     idx_medicamento = source.index("cita.medicamento            = medicamento")
     assert idx_capability < idx_estado

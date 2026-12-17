@@ -3005,7 +3005,7 @@ Nada de lo anterior es asesoría jurídica.
 
 - Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
 - Frontend: `npx ng test --watch=false` en `frontend`.
-- Migraciones: `python -m alembic current` debe mostrar la revisión `a9c1d3e5f678` (adjuntos opcionales de ausencias, 13-12-2026; antes `f8a0b2c3d567`).
+- Migraciones: `python -m alembic current` debe mostrar la revisión `b1d3f5a7c890` (excepciones por persona y reemisión, 16-12-2026; antes `a9c1d3e5f678`, adjuntos de ausencias, y `f8a0b2c3d567`).
 
 ### 11.8 Adjuntos opcionales de ausencias — 13-12-2026
 
@@ -3031,3 +3031,27 @@ Nada de lo anterior es asesoría jurídica.
 - Sin límite de tasa propio en la subida (el límite por IP aún depende del proxy, ver A2 de la auditoría).
 
 **Criterios de aceptación pendientes.** Probar en navegador: subir, listar, descargar, borrar y reemplazar como profesional, como administrador con alcance y como superadmin; confirmar que un administrador de otra especialidad no ve nada.
+
+### 11.9 Emitir, anular y reemitir por especialidad y por persona — 16-12-2026
+
+**Pedido.** Que el superadmin defina, por especialidad y por persona, quién puede emitir, anular y reemitir cada documento; quitar de la pantalla lo que no existe (orden de examen, certificado, ficha odontológica, todo «Próximamente»); separar el medicamento suministrado, que es un dato de la atención y no un documento; excepción por persona con fecha de término y motivo opcionales; solo superadmin por ahora.
+
+**Hallazgos del código.** Orden de examen, certificado y ficha odontológica figuraban en el catálogo pero ninguna pantalla las usaba (marcadas «Próximamente», casillas bloqueadas). Anular ya existía, pero solo exigía ser quien emitió el documento. La reemisión ya existía en el backend (enviar de nuevo «completar» en una atención ya completada, tras anular), pero la interfaz no la ofrecía.
+
+**Implementado.**
+- Capacidades nuevas `anular_receta`, `reemitir_receta`, `anular_justificativo`, `reemitir_justificativo`; se quitaron del catálogo `emitir_orden_examen`, `emitir_certificado` y `gestionar_ficha_odontologica`. De fábrica, quien emite un tipo de documento también puede anularlo y reemitirlo; una especialidad con «emitir» autorizado a mano sigue pudiendo anular y reemitir hasta que el superadmin separe esas acciones (así las instalaciones anteriores no cambian de comportamiento).
+- Tabla `profesional_capability` (migración `b1d3f5a7c890`): solo diferencias de una persona respecto de su especialidad, con `vence_en` y `motivo` opcionales; una excepción vencida no rige; autorizar lo que la especialidad ya da no se guarda.
+- Exigencias reales: emitir (primera emisión) exige «emitir»; emitir un reemplazo de un documento anulado exige «reemitir»; anular exige «anular» además de ser el emisor; registrar medicamento suministrado se resuelve por persona. La reemisión queda vinculada (`documento_clinico.reemplaza_folio`) y se muestra en la lista.
+- Backend: `PUT /admin/capacidades-clinicas/profesionales/{id}` y el listado con personas, N° de registro cargado o no, y excepciones. Todo el módulo, solo superadmin (también se ocultó la pestaña a un admin con `configuracion.gestionar`).
+- Frontend: matriz con especialidades y personas, búsqueda y filtros, panel con las excepciones y aviso de «sin N° de registro» cuando recibiría receta; en la ficha del profesional, «Anular» y «Reemitir» según su capacidad, y «Reemitir» abre el formulario solo con ese documento.
+
+**Pruebas realizadas.** Backend: 21 pruebas nuevas y suite completa en 2.137 aprobadas (12 omitidas, SQLite). Frontend: 15 pruebas nuevas y suite completa en 1.161 aprobadas (con `xlsx` sustituto); compilación de desarrollo correcta. Se actualizaron las pruebas antiguas que daban por hecho «las tres capacidades» de fábrica.
+
+**No verificado.** Recorrido en navegador de la matriz y del flujo de reemisión; migración sobre PostgreSQL; compilación de producción (presupuesto de CSS); rendimiento de la pantalla con muchas personas (cada persona calcula sus capacidades al listar).
+
+**Riesgos y decisiones abiertas.**
+- La pantalla es del superadmin. Si más adelante se delega a administradores habrá que definir alcance (por especialidad) y auditoría propia.
+- Quitar «anular» a una especialidad no anula documentos ya emitidos; solo impide anular nuevos.
+- Una excepción retirada a una persona no afecta documentos ya emitidos ni citas ya completadas.
+- Las especialidades nuevas parten sin nada marcado (no hay valores de fábrica para ellas): hasta que el superadmin las configure, sus profesionales no pueden emitir.
+- El nombre de la capacidad antigua `emitir_orden_examen`, `emitir_certificado` y `gestionar_ficha_odontologica` ya no es válido: una regla guardada con esos nombres se descarta (no había ninguna creable desde la pantalla).

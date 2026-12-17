@@ -5,8 +5,9 @@
       <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a la atención
     </button>
 
-    <h1 id="ca-titulo">Completar atención</h1>
-    <p class="ca-sub">Registra la atención y, si corresponde, emite la receta y el justificativo.</p>
+    <h1 id="ca-titulo">{{ reemitir === 'receta' ? 'Reemitir receta' : reemitir === 'justificativo' ? 'Reemitir justificativo' : 'Completar atención' }}</h1>
+    <p class="ca-sub" *ngIf="!reemitir">Registra la atención y, si corresponde, emite la receta y el justificativo.</p>
+    <p class="ca-sub" *ngIf="reemitir">Emite un documento nuevo en reemplazo del que anulaste. Queda vinculado al anterior y el registro de la atención no cambia.</p>
 
     <!-- Paciente -->
     <div class="ca-paciente">
@@ -40,7 +41,7 @@
         <!-- PASO 1: EDITAR -->
         <ng-container *ngIf="paso === 'editar'">
 
-          <section class="ca-card">
+          <section class="ca-card" *ngIf="!reemitir">
             <h2>Registro de la atención</h2>
 
             <div class="ca-campo" *ngIf="puedeMedicamento">
@@ -218,11 +219,11 @@
         <!-- PASO 2: REVISAR -->
         <section class="ca-card ca-revision" *ngIf="paso === 'revisar'">
           <h2>Revisa antes de guardar</h2>
-          <p class="ca-sub-card">Al guardar, la atención queda completada y los documentos se emiten. Un documento emitido no se puede editar; solo anular.</p>
+          <p class="ca-sub-card">{{ reemitir ? 'Al guardar, se emite el documento de reemplazo.' : 'Al guardar, la atención queda completada y los documentos se emiten.' }} Un documento emitido no se puede editar; solo anular.</p>
 
           <dl class="ca-rev-lista">
             <div *ngIf="puedeMedicamento && medicamento.trim()"><dt>Medicamento suministrado</dt><dd>{{ medicamento }}</dd></div>
-            <div><dt>Observaciones</dt><dd>{{ observaciones.trim() || 'Sin observaciones' }}</dd></div>
+            <div *ngIf="!reemitir"><dt>Observaciones</dt><dd>{{ observaciones.trim() || 'Sin observaciones' }}</dd></div>
 
             <div *ngIf="recetaActiva && puedeReceta">
               <dt>Receta médica</dt>
@@ -275,7 +276,7 @@
         <h2>Resumen de la atención</h2>
 
         <ul class="ca-res-lista">
-          <li>
+          <li *ngIf="!reemitir">
             <span>Observaciones</span>
             <strong>{{ observaciones.trim() ? 'Registradas' : 'Sin observaciones' }}</strong>
           </li>

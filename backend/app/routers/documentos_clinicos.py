@@ -25,6 +25,7 @@ from app.database import get_db
 from app.models.cita import Cita
 from app.models.documento_clinico import DocumentoClinico
 from app.models.notificacion import Notificacion
+from app.models.profesional import Profesional
 from app.rate_limiter import limiter
 from app.rbac.permissions import Permission
 from app.routers.citas import _verificar_acceso_a_cita
@@ -117,6 +118,10 @@ def anular_documento(
     doc = _doc_o_404(doc_id, db)
     # Solo el profesional que emitió el documento (permiso + ownership).
     _exigir_permiso_y_ownership_propio(current_user, doc.profesional_id, db, Permission.ATENCIONES_REGISTRAR)
+    # Además de ser quien lo emitió, su especialidad (o una excepción propia) debe permitirle anular.
+    prof = db.query(Profesional).filter(Profesional.id == doc.profesional_id).first()
+    if prof is not None:
+        svc.exigir_capacidad_anular(db, prof, doc.tipo)
 
     svc.anular_documento(doc, body.motivo)
     registrar_evento_auditoria(

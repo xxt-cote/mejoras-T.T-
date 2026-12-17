@@ -19,6 +19,7 @@ import app.models.historial_plantilla_pregunta  # noqa: F401
 import app.models.horario  # noqa: F401
 import app.models.notificacion  # noqa: F401
 import app.models.profesional  # noqa: F401
+import app.models.profesional_capability  # noqa: F401
 import app.models.solicitud_bloques  # noqa: F401
 import app.models.solicitud_horario  # noqa: F401
 import app.models.usuario  # noqa: F401
