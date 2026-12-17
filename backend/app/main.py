@@ -23,6 +23,7 @@ from app.routers.capacidades_clinicas import router as capacidades_clinicas_rout
 from app.routers.documentos_clinicos import router as documentos_clinicos_router
 from app.routers.admin_permisos_usuario import router as admin_permisos_usuario_router
 from app.routers.ausencias import router as ausencias_router
+from app.routers.ausencias_adjuntos import router as ausencias_adjuntos_router
 from app.routers.cierres_centro import router as cierres_centro_router
 from app.routers.recuperar_password import router as recuperar_password_router
 from app.routers.admin_capacidades_clinicas import router as admin_capacidades_clinicas_router
@@ -100,6 +101,7 @@ app.include_router(admin_capacidades_clinicas_router)  # administración de capa
 app.include_router(recuperar_password_router)  # olvidé mi contraseña (público)
 app.include_router(cierres_centro_router)  # cierre del centro por rango de fechas
 app.include_router(ausencias_router)  # vacaciones, permisos, licencias y faltas del personal
+app.include_router(ausencias_adjuntos_router)  # adjuntos OPCIONALES de una solicitud de ausencia
 app.include_router(documentos_clinicos_router)  # recetas, justificativos y validación pública
 app.include_router(admin_permisos_usuario_router)  # qué puede hacer cada cuenta (solo lectura)
 

@@ -14,8 +14,9 @@ Las solicitudes nunca se borran: se retiran (antes de resolverse) o se anulan
 
 from sqlalchemy import (
     JSON, Boolean, CheckConstraint, Column, Date, DateTime, Float, ForeignKey,
-    Integer, String, Text,
+    Integer, LargeBinary, String, Text,
 )
+from sqlalchemy.orm import deferred
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -88,3 +89,25 @@ class SolicitudAusencia(Base):
     anulado_por_id = Column(Integer, ForeignKey("usuario.id"), nullable=True)
     anulado_en = Column(DateTime(timezone=True), nullable=True)
     motivo_anulacion = Column(Text, nullable=True)
+
+
+class AdjuntoAusencia(Base):
+    """Respaldo OPCIONAL de una solicitud (PDF, JPG o PNG). Nunca es requisito para solicitar.
+
+    El archivo vive en la base (el disco del servidor es efímero). Al borrarlo se elimina el
+    contenido y se conservan solo los metadatos, la huella y quién y cuándo lo borró.
+    """
+    __tablename__ = "adjunto_ausencia"
+    __table_args__ = (CheckConstraint("tamano > 0", name="ck_adjunto_ausencia_tamano"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    solicitud_id = Column(Integer, ForeignKey("solicitud_ausencia.id"), nullable=False, index=True)
+    nombre = Column(String(120), nullable=False)
+    tipo_mime = Column(String(40), nullable=False)
+    tamano = Column(Integer, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    contenido = deferred(Column(LargeBinary, nullable=True))  # NULL = borrado
+    subido_por_id = Column(Integer, ForeignKey("usuario.id"), nullable=False)
+    subido_en = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    eliminado_por_id = Column(Integer, ForeignKey("usuario.id"), nullable=True)
+    eliminado_en = Column(DateTime(timezone=True), nullable=True)

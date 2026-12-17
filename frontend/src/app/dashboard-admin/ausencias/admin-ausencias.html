@@ -89,6 +89,8 @@
         {{ s.confirmada ? 'Licencia confirmada.' : 'Licencia vigente, pendiente de confirmación.' }}
       </p>
 
+      <app-adjuntos-ausencia [solicitudId]="s.id" [estado]="s.estado" [tipo]="s.tipo"></app-adjuntos-ausencia>
+
       <div class="aa-acciones" *ngIf="puedeResolver(s) || puedeConfirmarLicencia(s) || puedeAnular(s)">
         <ng-container *ngIf="puedeResolver(s)">
           <button type="button" class="aa-btn aa-btn-prim" (click)="aprobar(s)" [disabled]="procesandoId !== null">Aprobar</button>

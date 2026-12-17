@@ -6,6 +6,7 @@ import { environment } from '../../config';
 import { ETIQUETA_ESTADO, ETIQUETA_FASE, errorLegible, faseAusencia, rangoTexto } from '../../shared/ausencias/ausencias.utils';
 import { fechaCorta } from '../../shared/formato-fecha';
 import { fechaCentro } from '../../shared/tiempo-centro';
+import { AdjuntosAusenciaComponent } from '../../shared/ausencias/adjuntos-ausencia';
 import {
   CitaAfectada, DecisionCitas, FILTROS_ESTADO, FiltroEstado, MIN_MOTIVO, SolicitudGestion,
   decisionDeCitas, nombreSolicitante, puedeAnularComoAdmin, puedeConfirmarLicencia, puedeResolver
@@ -23,7 +24,7 @@ interface PersonaDelCentro { usuario_id: number | null; nombre: string; especial
 @Component({
   selector: 'app-admin-ausencias',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AdjuntosAusenciaComponent],
   templateUrl: './admin-ausencias.html',
   styleUrls: ['./admin-ausencias.css']
 })

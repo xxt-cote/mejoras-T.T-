@@ -122,6 +122,7 @@
         <button type="button" class="au-btn" *ngIf="puedeRetirar(a)" (click)="pedirConfirmacion(a, 'retirar')">Retirar solicitud</button>
         <button type="button" class="au-btn" *ngIf="puedeAnular(a)" (click)="pedirConfirmacion(a, 'anular')">Anular</button>
       </div>
+      <app-adjuntos-ausencia [solicitudId]="a.id" [estado]="a.estado" [tipo]="a.tipo"></app-adjuntos-ausencia>
       <p class="au-ayuda" *ngIf="soloAdministradorAnula(a)">
         Esta ausencia ya comenzó: para anularla o adelantar tu reintegro, contacta a quien administra el centro.
       </p>

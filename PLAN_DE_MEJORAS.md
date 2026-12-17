@@ -3005,4 +3005,29 @@ Nada de lo anterior es asesoría jurídica.
 
 - Backend: `python -m pytest -q` en `backend` (sin las dos pruebas dependientes del reloj, o corriendo fuera de la franja de domingo a lunes en la noche de Chile).
 - Frontend: `npx ng test --watch=false` en `frontend`.
-- Migraciones: `python -m alembic current` debe mostrar la revisión `f8a0b2c3d567`.
+- Migraciones: `python -m alembic current` debe mostrar la revisión `a9c1d3e5f678` (adjuntos opcionales de ausencias, 13-12-2026; antes `f8a0b2c3d567`).
+
+### 11.8 Adjuntos opcionales de ausencias — 13-12-2026
+
+**Pedido.** Que el profesional o quien resuelve pueda subir, o no, un documento de respaldo en una solicitud de ausencia (vacaciones, permisos, licencias), y que se pueda ver, descargar y borrar. Subir no es requisito para nada.
+
+**Alternativas evaluadas.** (A) Formulario del sistema que genera un PDF versionado con folio y QR, más adjunto escaneado; (B) subir y bajar archivos tal cual. Se implementó la parte de **adjuntos (B, con controles)**; el PDF formal con folio y QR (A) sigue pendiente porque depende de los formularios de RR.HH. (ver 11.6).
+
+**Implementado.**
+- Tabla `adjunto_ausencia` (migración `a9c1d3e5f678`): el archivo queda en la base porque el disco del servidor es efímero; al borrar se elimina el contenido y se conservan metadatos, huella SHA-256, quién y cuándo.
+- `POST/GET/DELETE /ausencias/{id}/adjuntos`: dueño de la solicitud, superadmin o admin con `ausencias.resolver` dentro de su alcance (404 fuera de alcance). Máximo 3 documentos activos de 2 MB; solo PDF, JPG o PNG según la **cabecera real del archivo**; nombre saneado; PDF con `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile` o `/RichMedia` rechazado (heurística, no antivirus); solo solicitudes pendientes o aprobadas.
+- Descarga forzada (`attachment`, `nosniff`, `no-store`, CSP `sandbox`). Auditoría de subir, descargar y borrar sin nombre de archivo ni contenido.
+- Frontend: componente compartido `app-adjuntos-ausencia` en «Mis ausencias» y en la gestión de ausencias; la lista se carga solo al abrir el bloque. «Editar» es reemplazar: subir el nuevo y borrar el anterior.
+
+**Pruebas realizadas.** Backend: 29 pruebas nuevas (validación de contenido, tamaño, vacío, contenido activo, máximo, permisos y alcance, IDOR entre solicitudes, borrado y auditoría) y suite completa: 2.086 aprobadas, 13 omitidas. Frontend: 6 pruebas nuevas y suite completa: 1.146 aprobadas (con `xlsx` sustituto del registro npm, no la 0.20.3); compilación en modo desarrollo correcta.
+
+**No verificado.** Recorrido en navegador; migración sobre PostgreSQL (la prueba de Alembic corrió con SQLite); compilación de producción (el presupuesto de CSS del componente) por no tener acceso a Google Fonts; subida de varios archivos en paralelo con varios workers.
+
+**Riesgos y decisiones abiertas (P1).**
+- Una licencia médica real contiene el **diagnóstico**; hasta ahora el sistema se negaba a guardarlo. El adjunto lo reintroduce si el profesional sube la licencia completa. Mitigación actual: aviso visible al subir en una licencia; falta decidir con UTEM si se acepta o se limita a comprobantes sin diagnóstico.
+- Sin cifrado de adjuntos ni política de retención (ver ítem 10). Los datos de salud en la base quedan sin cifrado a nivel de campo.
+- Quien resuelve puede ver los adjuntos de las solicitudes de su alcance, incluidas licencias; conviene un permiso aparte si UTEM lo exige.
+- Escritura en la base de archivos de hasta 2 MB: vigilar tamaño de la base y respaldos.
+- Sin límite de tasa propio en la subida (el límite por IP aún depende del proxy, ver A2 de la auditoría).
+
+**Criterios de aceptación pendientes.** Probar en navegador: subir, listar, descargar, borrar y reemplazar como profesional, como administrador con alcance y como superadmin; confirmar que un administrador de otra especialidad no ve nada.

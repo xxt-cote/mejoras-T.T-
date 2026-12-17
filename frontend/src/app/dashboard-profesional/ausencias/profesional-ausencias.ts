@@ -5,6 +5,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../config';
 import { fechaCorta } from '../../shared/formato-fecha';
 import { fechaCentro } from '../../shared/tiempo-centro';
+import { AdjuntosAusenciaComponent } from '../../shared/ausencias/adjuntos-ausencia';
 import {
   Ausencia, ETIQUETA_ESTADO, ETIQUETA_FASE, MIN_FOLIO_LICENCIA, MIN_MOTIVO_ANULACION,
   TIPO_LICENCIA, TIPO_PERMISO_ADMINISTRATIVO, TipoDisponible, errorLegible, faseAusencia,
@@ -38,7 +39,7 @@ const FORMULARIO_VACIO = (): FormularioAusencia => ({
 @Component({
   selector: 'app-profesional-ausencias',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AdjuntosAusenciaComponent],
   templateUrl: './profesional-ausencias.html',
   styleUrls: ['./profesional-ausencias.css']
 })
