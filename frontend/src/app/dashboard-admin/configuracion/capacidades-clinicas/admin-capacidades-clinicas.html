@@ -20,11 +20,21 @@
 
     <ng-container *ngIf="!cargando && !errorCarga && filas.length > 0">
       <div class="cc-kpis">
-        <div class="cc-kpi"><strong>{{ totalEspecialidades }}</strong><span>Especialidades</span></div>
-        <div class="cc-kpi"><strong>{{ totalPersonas }}</strong><span>Profesionales</span></div>
-        <div class="cc-kpi"><strong>{{ totalConExcepciones }}</strong><span>Con excepciones propias</span></div>
+        <div class="cc-kpi">
+          <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">stethoscope</span></span>
+          <div><span class="cc-kpi-t">Especialidades</span><strong>{{ totalEspecialidades }}</strong><small>Con configuración de documentos</small></div>
+        </div>
+        <div class="cc-kpi">
+          <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">groups</span></span>
+          <div><span class="cc-kpi-t">Profesionales</span><strong>{{ totalPersonas }}</strong><small>En las especialidades</small></div>
+        </div>
+        <div class="cc-kpi">
+          <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">layers</span></span>
+          <div><span class="cc-kpi-t">Con excepciones propias</span><strong>{{ totalConExcepciones }}</strong><small>Profesionales con reglas personalizadas</small></div>
+        </div>
         <div class="cc-kpi" [class.cc-kpi-alerta]="totalSinRegistro > 0">
-          <strong>{{ totalSinRegistro }}</strong><span>Sin N° de registro (la receta diría «no informado»)</span>
+          <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">warning</span></span>
+          <div><span class="cc-kpi-t">Sin N° de registro</span><strong>{{ totalSinRegistro }}</strong><small>Profesionales (la receta diría «no informado»)</small></div>
         </div>
       </div>
 
@@ -37,12 +47,12 @@
         <span class="cc-pendientes" *ngIf="pendientes > 0" role="status">{{ pendientes }} cambio{{ pendientes === 1 ? '' : 's' }} sin guardar</span>
       </div>
 
-      <p class="cc-leyenda" aria-label="Leyenda">
-        <span><i class="cc-caja"></i>Autorizada</span>
-        <span><i class="cc-punto"></i>De fábrica</span>
-        <span><i class="cc-caja cc-caja-tenue"></i>La persona hereda de su especialidad</span>
-        <span><i class="cc-caja cc-caja-exc"></i>Excepción de la persona</span>
-      </p>
+      <div class="cc-leyenda" role="group" aria-label="Leyenda de estados">
+        <div><span class="cc-caja"></span><b>Autorizada</b><small>Capacidad activa.</small></div>
+        <div><span class="cc-punto"></span><b>De fábrica</b><small>Regla base de la especialidad.</small></div>
+        <div><span class="cc-caja cc-caja-tenue"></span><b>Hereda</b><small>Usa la configuración de la especialidad.</small></div>
+        <div><span class="cc-caja cc-caja-exc"></span><b>Excepción</b><small>Regla propia de una persona.</small></div>
+      </div>
 
       <p class="cc-estado" *ngIf="filasVisibles.length === 0">No hay resultados con esa búsqueda o filtro.</p>
 
@@ -52,7 +62,7 @@
             <thead>
               <tr>
                 <th scope="col" class="cc-col-nombre">Especialidad / profesional</th>
-                <th scope="col" class="cc-c" *ngFor="let c of columnas">{{ c.titulo }}<small>{{ c.subtitulo }}</small></th>
+                <th scope="col" class="cc-c" *ngFor="let c of columnas"><span class="material-symbols-outlined cc-th-ico" aria-hidden="true">{{ c.icono }}</span>{{ c.titulo }}<small>{{ c.subtitulo }}</small></th>
               </tr>
             </thead>
             <tbody>
@@ -62,6 +72,7 @@
                     <div class="cc-eh">
                       <button type="button" class="cc-caret" (click)="alternarAbierta(f)" [attr.aria-expanded]="f.abierta"
                               [attr.aria-label]="(f.abierta ? 'Contraer ' : 'Expandir ') + f.nombre">{{ f.abierta ? '▾' : '▸' }}</button>
+                      <span class="material-symbols-outlined cc-ico-fila" aria-hidden="true">stethoscope</span>
                       <button type="button" class="cc-nombre cc-nombre-esp" (click)="elegirEspecialidad(f)">{{ f.nombre }}</button>
                       <small>{{ f.profesionales }} profesional{{ f.profesionales === 1 ? '' : 'es' }}</small>
                     </div>
@@ -73,8 +84,12 @@
                 </tr>
                 <tr class="cc-per" *ngFor="let p of personasVisibles(f); trackBy: trackPorId" [class.cc-sel]="panelPersona === p">
                   <th scope="row">
-                    <button type="button" class="cc-nombre" (click)="elegirPersona(f, p)">{{ p.nombre }}</button>
-                    <small>{{ p.tiene_registro ? 'N° de registro cargado' : 'Sin N° de registro' }}<span *ngIf="cantidadExcepciones(p) > 0"> · {{ cantidadExcepciones(p) }} excepción{{ cantidadExcepciones(p) === 1 ? '' : 'es' }}</span></small>
+                    <div class="cc-eh">
+                      <span class="material-symbols-outlined cc-ico-fila" aria-hidden="true">person</span>
+                      <button type="button" class="cc-nombre" (click)="elegirPersona(f, p)">{{ p.nombre }}</button>
+                      <span class="cc-tag cc-tag-exc" *ngIf="cantidadExcepciones(p) > 0">Excepción{{ cantidadExcepciones(p) === 1 ? '' : 'es' }}</span>
+                      <span class="cc-tag cc-tag-reg" *ngIf="!p.tiene_registro">Sin N° de registro</span>
+                    </div>
                   </th>
                   <td class="cc-c" *ngFor="let c of columnas" [class.cc-h]="!tieneExcepcion(p, c.valor)" [class.cc-x]="tieneExcepcion(p, c.valor)">
                     <input type="checkbox" [checked]="efectiva(f, p, c.valor)" [disabled]="p.guardando || f.guardando"
@@ -90,8 +105,10 @@
 
         <aside class="cc-panel" aria-label="Detalle" aria-live="polite">
           <ng-container *ngIf="panelPersona as p; else sinPersona">
-            <h4>{{ p.nombre }}</h4>
-            <p class="cc-sub">{{ panelEsp?.nombre }} · profesional</p>
+            <div class="cc-panel-cab">
+              <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">person</span></span>
+              <div><h4>{{ p.nombre }}</h4><p class="cc-sub">{{ panelEsp?.nombre }} · profesional</p></div>
+            </div>
 
             <h5>Excepciones de esta persona</h5>
             <p class="cc-sub" *ngIf="cantidadExcepciones(p) === 0">Sin excepciones: hereda todo de su especialidad. Marca o desmarca una casilla de su fila para darle o quitarle algo solo a ella.</p>
@@ -124,8 +141,10 @@
 
           <ng-template #sinPersona>
             <ng-container *ngIf="panelEsp as f; else vacio">
-              <h4>{{ f.nombre }}</h4>
-              <p class="cc-sub">{{ f.profesionales }} profesional{{ f.profesionales === 1 ? '' : 'es' }}</p>
+              <div class="cc-panel-cab">
+                <span class="cc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">stethoscope</span></span>
+                <div><h4>{{ f.nombre }}</h4><p class="cc-sub">Especialidad · {{ f.profesionales }} profesional{{ f.profesionales === 1 ? '' : 'es' }}</p></div>
+              </div>
               <p class="cc-sub">Lo que marques aquí lo heredan todos sus profesionales. Las excepciones de cada persona se conservan. Un punto indica lo que la especialidad trae de fábrica.</p>
               <button type="button" class="cc-btn" (click)="restablecerFabrica(f)" [disabled]="f.guardando">Restablecer valores de fábrica</button>
               <button type="button" class="cc-btn cc-btn-p" (click)="guardar(f)" [disabled]="!modificada(f) || f.guardando">

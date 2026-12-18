@@ -29,7 +29,7 @@ export interface EspecialidadCapacidades {
   personas?: PersonaCapacidades[];
 }
 
-export interface Columna { valor: string; titulo: string; subtitulo: string; }
+export interface Columna { valor: string; titulo: string; subtitulo: string; icono: string; }
 
 interface PersonaEditable extends PersonaCapacidades {
   ex: Map<string, ExcepcionPersona>;    // excepciones vigentes que se están editando
@@ -103,9 +103,10 @@ export class AdminCapacidadesClinicasComponent implements OnInit {
 
   private aColumna(c: CapacidadCatalogo): Columna {
     const verbo = { emitir: 'Emitir', anular: 'Anular', reemitir: 'Reemitir', registrar: 'Registrar' }[c.accion];
-    if (c.grupo === 'registro') return { valor: c.valor, titulo: 'Medicamento suministrado', subtitulo: verbo };
+    const icono = { emitir: 'note_add', anular: 'block', reemitir: 'autorenew', registrar: 'medication' }[c.accion];
+    if (c.grupo === 'registro') return { valor: c.valor, titulo: 'Medicamento suministrado', subtitulo: verbo, icono };
     const doc = c.documento === 'receta' ? 'Receta' : 'Justificativo';
-    return { valor: c.valor, titulo: doc, subtitulo: verbo };
+    return { valor: c.valor, titulo: doc, subtitulo: verbo, icono };
   }
 
   private aPersona(p: PersonaCapacidades): PersonaEditable {
