@@ -34,8 +34,8 @@
 .aa-estado-pendiente { background: #FFF4D6; color: #7A5A00; }
 .aa-estado-rechazada, .aa-estado-anulada { background: #FBE4E1; color: #9A2F25; }
 .aa-fase { border: 1px solid var(--admin-border, #DCE5E2); background: transparent; }
-.aa-falta { margin-top: 22px; border: 1px solid var(--admin-border, #DCE5E2); border-radius: 12px; padding: 10px 14px; }
-.aa-falta summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--admin-text, #102E29); }
+.aa-falta { margin-top: 22px; border: 1px solid var(--admin-border, #DCE5E2); border-radius: 14px; padding: 14px 18px; background: var(--admin-surface, #fff); box-shadow: 0 1px 3px rgba(16, 46, 41, .06); }
+.aa-falta summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--admin-text, #102E29); }
 .aa-falta-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
 .aa-ancho { grid-column: 1 / -1; }
 .aa-estado-aprobada::before { content: "✓ " / ""; }
