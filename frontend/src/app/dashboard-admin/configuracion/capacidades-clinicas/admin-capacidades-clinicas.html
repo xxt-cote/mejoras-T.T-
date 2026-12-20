@@ -1,5 +1,5 @@
 <div class="config-nueva-layout">
-  <div class="card config-card">
+  <div class="card config-card cc-raiz">
     <div class="card-header">
       <h3 class="card-title">Capacidades clínicas</h3>
     </div>
@@ -56,6 +56,7 @@
 
       <p class="cc-estado" *ngIf="filasVisibles.length === 0">No hay resultados con esa búsqueda o filtro.</p>
 
+      <p class="cc-hint" *ngIf="filasVisibles.length > 0">Desliza la tabla hacia los lados para ver todas las acciones.</p>
       <div class="cc-grid" *ngIf="filasVisibles.length > 0">
         <div class="cc-tabla-wrap">
           <table class="cc-tabla">
